@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dostavka — Admin panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paprika:#189A55; --saffron:#5FD98A; --teal:#0F3D26; --cream:#F1F7F3;
+    --charcoal:#0A0F0B; --line:rgba(10,15,11,0.12); --card:#FFFFFF; --green:#1DB954; --red:#B0402A;
+  }
+  *{box-sizing:border-box;}
+  body{ margin:0; background:var(--cream); color:var(--charcoal); font-family:'Inter',sans-serif; display:flex; min-height:100vh; }
+  .mono{ font-family:'JetBrains Mono',monospace; }
+  .display{ font-family:'Fraunces',serif; }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar{ width:220px; background:var(--charcoal); color:var(--cream); flex:0 0 220px; padding:22px 16px; position:relative; overflow:hidden; }
+  .sidebar::before{
+    content:''; position:absolute; inset:0; opacity:0.15; pointer-events:none; z-index:0;
+    background-image:
+      linear-gradient(45deg, var(--green) 25%, transparent 25%),
+      linear-gradient(-45deg, var(--green) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, var(--green) 75%),
+      linear-gradient(-45deg, transparent 75%, var(--green) 75%);
+    background-size:20px 20px;
+    background-position:0 0, 0 10px, 10px -10px, -10px 0px;
+  }
+  .sidebar > *{ position:relative; z-index:1; }
+  .sidebar .brand{ font-family:'Fraunces',serif; font-size:19px; margin-bottom:28px; display:flex; align-items:center; gap:8px; }
+  .sidebar .brand .dot{ width:8px; height:8px; border-radius:50%; background:var(--saffron); }
+  .nav-item{
+    padding:11px 14px; border-radius:10px; font-size:14px; font-weight:500; cursor:pointer; margin-bottom:4px;
+    color:rgba(250,243,231,0.65); display:flex; align-items:center; gap:10px; white-space:nowrap;
+  }
+  .nav-item.active{ background:rgba(250,243,231,0.1); color:#fff; }
+
+  /* ===== MAIN ===== */
+  .main{ flex:1; padding:28px 34px; min-width:0; }
+  .page-title{ font-size:24px; margin:0 0 22px; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  /* ===== STAT CARDS ===== */
+  .stat-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:16px; margin-bottom:28px; }
+  .stat-card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 20px; }
+  .stat-num{ font-family:'Fraunces',serif; font-size:28px; }
+  .stat-label{ font-size:12.5px; color:rgba(43,36,32,0.55); margin-top:4px; }
+
+  /* ===== TABLE ===== */
+  /* Jadval konteyneri o'zi gorizontal skroll qiladi — asosiy sahifa kengligi buzilmaydi */
+  .table-wrap{ width:100%; overflow-x:auto; border-radius:16px; -webkit-overflow-scrolling:touch; }
+  .data-table{ width:100%; min-width:640px; border-collapse:collapse; background:var(--card); border-radius:16px; border:1px solid var(--line); }
+  .data-table th{ text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:0.03em; color:rgba(43,36,32,0.5); padding:12px 16px; background:rgba(43,36,32,0.02); white-space:nowrap; }
+  .data-table td{ padding:13px 16px; font-size:13.5px; border-top:1px solid var(--line); white-space:nowrap; }
+  .badge{ padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:600; }
+  .badge.verified{ background:rgba(60,140,94,0.15); color:var(--green); }
+  .badge.pending{ background:rgba(232,163,61,0.2); color:#8a5b12; }
+  .action-btn{
+    padding:7px 13px; border-radius:8px; border:none; font-size:12.5px; font-weight:600; cursor:pointer;
+    background:var(--teal); color:#fff;
+  }
+  .commission-input{ width:60px; padding:5px 7px; border-radius:6px; border:1px solid var(--line); font-family:'JetBrains Mono',monospace; font-size:12.5px; }
+
+  .status-pill{ padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:600; text-transform:capitalize; }
+  .status-created{ background:rgba(232,163,61,0.2); color:#8a5b12; }
+  .status-delivered{ background:rgba(60,140,94,0.15); color:var(--green); }
+  .status-cancelled{ background:rgba(176,64,42,0.12); color:var(--red); }
+  .status-other{ background:rgba(27,75,67,0.1); color:var(--teal); }
+
+  .empty-note{ text-align:center; padding:40px; color:rgba(43,36,32,0.4); font-size:13.5px; }
+  .banner{ background:rgba(232,163,61,0.15); border:1px solid rgba(232,163,61,0.4); border-radius:12px; padding:12px 16px; font-size:13px; margin-bottom:20px; display:none; }
+
+  /* ===== HUJJAT MODALI ===== */
+  /* ===== SOZLAMALAR ===== */
+  .settings-card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .settings-row{ display:flex; justify-content:space-between; align-items:center; gap:20px; }
+  .settings-title{ font-weight:600; font-size:14.5px; }
+  .settings-desc{ font-size:12.5px; color:rgba(43,36,32,0.55); margin-top:4px; max-width:440px; }
+  .reg-label{ font-size:12.5px; font-weight:600; color:rgba(43,36,32,0.6); display:block; margin:16px 0 6px; }
+  .reg-input{ width:100%; max-width:340px; padding:11px 14px; border-radius:10px; border:1px solid var(--line); font-size:14px; font-family:inherit; background:var(--cream); color:var(--charcoal); }
+  .settings-toggle{
+    width:50px; height:28px; border-radius:999px; background:rgba(43,36,32,0.15); position:relative;
+    cursor:pointer; transition:background .2s ease; flex:0 0 50px;
+  }
+  .settings-toggle.on{ background:var(--green); }
+  .settings-knob{ position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:left .2s ease; }
+  .settings-toggle.on .settings-knob{ left:25px; }
+  .pending-badge{
+    background:var(--paprika); color:#fff; font-size:10.5px; font-weight:700; padding:2px 7px;
+    border-radius:999px; margin-left:4px;
+  }
+
+  /* ===== TARIFLAR ===== */
+  .tariff-group-title{ font-size:14px; font-weight:700; margin:20px 0 10px; color:var(--teal); }
+  .tariff-group-title:first-child{ margin-top:0; }
+  .tariff-card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:10px;
+    display:flex; justify-content:space-between; align-items:center; gap:12px;
+  }
+  .tariff-card-name{ font-weight:600; font-size:14px; }
+  .tariff-card-detail{ font-size:12px; color:rgba(43,36,32,0.55); margin-top:3px; }
+  .tariff-card-actions{ display:flex; gap:8px; align-items:center; flex:0 0 auto; }
+  .tariff-edit-btn{ background:var(--teal); color:#fff; border:none; padding:7px 13px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; }
+  .tariff-toggle{
+    width:40px; height:22px; border-radius:999px; background:rgba(43,36,32,0.15); position:relative; cursor:pointer; flex:0 0 40px;
+  }
+  .tariff-toggle.on{ background:var(--green); }
+  .tariff-toggle-knob{ position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s ease; }
+  .tariff-toggle.on .tariff-toggle-knob{ left:20px; }
+
+  .doc-modal-overlay{
+    position:fixed; inset:0; background:rgba(27,20,15,0.5); z-index:60; display:none;
+    align-items:center; justify-content:center; padding:20px;
+  }
+  .doc-modal-overlay.open{ display:flex; }
+  .doc-modal{ background:var(--cream); border-radius:20px; width:100%; max-width:480px; max-height:88vh; overflow-y:auto; }
+  .doc-modal-header{ display:flex; justify-content:space-between; align-items:center; padding:18px 20px; border-bottom:1px solid var(--line); }
+  .close-btn-flat{ background:var(--line); border:none; width:28px; height:28px; border-radius:50%; cursor:pointer; }
+  .doc-modal-body{ padding:16px 20px; }
+  .doc-field-row{ display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .doc-field-row span:first-child{ color:rgba(43,36,32,0.55); }
+  .doc-photo-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  .doc-photo-card{ text-align:center; }
+  .doc-photo-card img{ width:100%; height:110px; object-fit:cover; border-radius:12px; border:1px solid var(--line); cursor:pointer; }
+  .doc-photo-card .doc-photo-label{ font-size:11px; color:rgba(43,36,32,0.5); margin-top:4px; }
+  .doc-photo-missing{ width:100%; height:110px; border-radius:12px; border:1px dashed var(--line); display:flex; align-items:center; justify-content:center; font-size:11px; color:rgba(43,36,32,0.35); }
+  .doc-modal-footer{ padding:16px 20px 20px; border-top:1px solid var(--line); }
+  .doc-modal-footer textarea{ width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); font-family:inherit; font-size:13px; resize:none; }
+  .doc-approve-btn{ flex:1; background:var(--green); color:#fff; border:none; padding:12px; border-radius:10px; font-weight:600; cursor:pointer; }
+  .doc-reject-btn{ flex:1; background:var(--red); color:#fff; border:none; padding:12px; border-radius:10px; font-weight:600; cursor:pointer; }
+  .banner.show{ display:block; }
+
+  /* ===== MOBIL EKRAN ===== */
+  @media (max-width: 640px){
+    body{ flex-direction:column; }
+    .sidebar{
+      width:100%; flex:0 0 auto; padding:14px 12px; display:flex; align-items:center;
+      gap:6px; overflow-x:auto; -webkit-overflow-scrolling:touch;
+    }
+    .sidebar .brand{ margin-bottom:0; flex:0 0 auto; font-size:16px; }
+    .nav-item{ flex:0 0 auto; padding:9px 12px; font-size:13px; margin-bottom:0; }
+    .main{ padding:18px 14px; }
+    .page-title{ font-size:19px; }
+    .stat-grid{ grid-template-columns:repeat(2, 1fr); gap:10px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Kirish (telefon + parol) ekrani -->
+<div id="loginOverlay" style="position:fixed; inset:0; z-index:100; background:var(--charcoal); color:var(--cream); display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:30px;">
+  <div style="font-size:44px; margin-bottom:14px;">🔐</div>
+  <h1 class="display" style="margin:0 0 8px; font-size:24px;">Dostavka Admin</h1>
+  <p style="opacity:0.65; font-size:13.5px; max-width:280px; margin-bottom:20px;">Faqat vakolatli xodimlar uchun. Telefon raqam va parolingizni kiriting.</p>
+  <input type="tel" id="loginPhone" placeholder="+998 90 123 45 67" style="width:100%; max-width:280px; padding:13px 16px; border-radius:12px; border:none; font-size:14.5px; margin-bottom:10px;" />
+  <input type="password" id="loginPassword" placeholder="Parol" style="width:100%; max-width:280px; padding:13px 16px; border-radius:12px; border:none; font-size:14.5px; margin-bottom:14px;" onkeydown="if(event.key==='Enter') submitAdminLogin();" />
+  <button id="loginSubmitBtn" onclick="submitAdminLogin()" style="width:100%; max-width:280px; background:var(--saffron); color:var(--charcoal); border:none; padding:15px 28px; border-radius:14px; font-weight:600; font-size:15px; cursor:pointer;">Kirish</button>
+  <div id="loginStatus" style="margin-top:14px; font-size:12.5px; opacity:0.8;"></div>
+</div>
+
+<div class="sidebar">
+  <div class="brand"><span class="dot"></span>Dostavka Admin</div>
+  <div class="nav-item active" onclick="switchView('overview')">📊 Umumiy ko'rinish</div>
+  <div class="nav-item" onclick="switchView('orders')">📦 Buyurtmalar</div>
+  <div class="nav-item" onclick="switchView('couriers')">🛵 Kuryerlar <span class="pending-badge" id="courierPendingBadge" style="display:none;"></span></div>
+  <div class="nav-item" onclick="switchView('partners')">🏪 Hamkorlar <span class="pending-badge" id="partnerPendingBadge" style="display:none;"></span></div>
+  <div class="nav-item" onclick="switchView('tariffs')">💵 Tariflar</div>
+  <div class="nav-item" onclick="switchView('settings')">⚙️ Sozlamalar</div>
+  <div class="nav-item" onclick="adminLogout()" style="margin-top:24px; opacity:0.7;">🚪 Chiqish</div>
+</div>
+
+<div class="main">
+
+  <!-- UMUMIY KO'RINISH -->
+  <div class="view active" id="view-overview">
+    <h1 class="page-title">Umumiy ko'rinish</h1>
+    <div class="stat-grid" id="statGrid"></div>
+    <div class="display" style="font-size:16px; margin-bottom:12px;">So'nggi buyurtmalar</div>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>ID</th><th>Mijoz</th><th>Hamkor</th><th>Summasi</th><th>Holati</th></tr></thead>
+      <tbody id="recentOrdersBody"></tbody>
+    </table></div>
+  </div>
+
+  <!-- BUYURTMALAR -->
+  <div class="view" id="view-orders">
+    <h1 class="page-title">Barcha buyurtmalar</h1>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>ID</th><th>Mijoz</th><th>Hamkor</th><th>Kuryer</th><th>Summasi</th><th>Holati</th><th>Vaqt</th></tr></thead>
+      <tbody id="ordersBody"></tbody>
+    </table></div>
+  </div>
+
+  <!-- KURYERLAR -->
+  <div class="view" id="view-couriers">
+    <h1 class="page-title">Kuryerlar</h1>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Ism</th><th>Telefon</th><th>Transport</th><th>Hudud</th><th>Reyting</th><th>Balans</th><th>Komissiya %</th><th>Holati</th><th></th></tr></thead>
+      <tbody id="couriersBody"></tbody>
+    </table></div>
+  </div>
+
+  <!-- HAMKORLAR -->
+  <div class="view" id="view-partners">
+    <h1 class="page-title">Restoran / Do'kon hamkorlari</h1>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Nomi</th><th>Turi</th><th>Hudud</th><th>Reyting</th><th>Komissiya %</th><th>Holati</th><th></th></tr></thead>
+      <tbody id="partnersBody"></tbody>
+    </table></div>
+  </div>
+
+  <!-- TARIFLAR -->
+  <div class="view" id="view-tariffs">
+    <h1 class="page-title">Tariflar</h1>
+    <div class="settings-desc" style="margin-bottom:18px;">Har bir xizmat turi uchun narxlash qoidasini belgilang: boshlang'ich narx + har km narxi + har daqiqa narxi, va eng kam to'lov (shundan pastga tushmaydi).</div>
+
+    <div id="tariffGroups"></div>
+
+    <button onclick="openTariffForm()" style="margin-top:10px; background:var(--paprika); color:#fff; border:none; padding:12px 20px; border-radius:12px; font-weight:600; font-size:13.5px; cursor:pointer;">+ Yangi tarif qo'shish</button>
+  </div>
+
+  <!-- Tarif qo'shish/tahrirlash modali -->
+  <div class="product-modal-overlay" id="tariffModalOverlay" style="position:fixed; inset:0; background:rgba(27,20,15,0.5); z-index:60; display:none; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:var(--cream); border-radius:20px; width:100%; max-width:380px; max-height:90vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:18px 20px; border-bottom:1px solid var(--line);">
+        <h3 id="tariffModalTitle" style="margin:0; font-size:16px;">Yangi tarif</h3>
+        <button onclick="closeTariffForm()" style="background:var(--line); border:none; width:28px; height:28px; border-radius:50%; cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:18px 20px 24px;">
+        <label class="settings-title" style="display:block; margin-bottom:6px;">Xizmat turi</label>
+        <select id="tariffServiceType" style="width:100%; padding:11px; border-radius:10px; border:1px solid var(--line); font-size:14px; margin-bottom:14px;">
+          <option value="delivery">Dostavka (taom)</option>
+          <option value="taxi">Taksi</option>
+          <option value="cargo">Dostavka (yuk)</option>
+          <option value="door_to_door">Eshikdan eshikgacha</option>
+          <option value="intercity">Shaharlararo</option>
+          <option value="sklad">Sklad</option>
+        </select>
+
+        <label class="settings-title" style="display:block; margin-bottom:6px;">Nomi</label>
+        <input type="text" id="tariffName" placeholder="Masalan: Standart" style="width:100%; padding:11px; border-radius:10px; border:1px solid var(--line); font-size:14px; margin-bottom:14px;" />
+
+        <label class="settings-title" style="display:block; margin-bottom:6px;">Boshlang'ich narx (so'm)</label>
+        <input type="number" id="tariffBaseFare" placeholder="5000" style="width:100%; padding:11px; border-radius:10px; border:1px solid var(--line); font-size:14px; margin-bottom:14px;" />
+
+        <label class="settings-title" style="display:block; margin-bottom:6px;">Har km uchun narx (so'm)</label>
+        <input type="number" id="tariffPerKm" placeholder="1800" style="width:100%; padding:11px; border-radius:10px; border:1px solid var(--line); font-size:14px; margin-bottom:14px;" />
+
+        <label class="settings-title" style="display:block; margin-bottom:6px;">Har daqiqa uchun narx (so'm, ixtiyoriy)</label>
+        <input type="number" id="tariffPerMinute" placeholder="0" style="width:100%; padding:11px; border-radius:10px; border:1px solid var(--line); font-size:14px; margin-bottom:14px;" />
+
+        <label class="settings-title" style="display:block; margin-bottom:6px;">Eng kam to'lov (so'm)</label>
+        <input type="number" id="tariffMinimum" placeholder="10000" style="width:100%; padding:11px; border-radius:10px; border:1px solid var(--line); font-size:14px; margin-bottom:18px;" />
+
+        <button onclick="saveTariff()" style="width:100%; background:var(--teal); color:#fff; border:none; padding:14px; border-radius:12px; font-weight:600; font-size:15px; cursor:pointer;">Saqlash</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SOZLAMALAR -->
+  <div class="view" id="view-settings">
+    <h1 class="page-title">Sozlamalar</h1>
+
+    <div class="settings-card" style="margin-bottom:20px;">
+      <div class="settings-title">Backend server manzili</div>
+      <div class="settings-desc">Loyiha shu manzilga ulangan: <span class="mono">https://premium-cupo.onrender.com</span></div>
+    </div>
+    <div class="settings-card">
+      <div class="settings-row">
+        <div>
+          <div class="settings-title">Kuryerlar uchun avtomatik tasdiqlash</div>
+          <div class="settings-desc">Yoqilgan bo'lsa — ro'yxatdan o'tgan kuryer darhol (tekshiruvsiz) ishlay boshlaydi. O'chirilgan bo'lsa — har birini shu yerda qo'lda tasdiqlaysiz.</div>
+        </div>
+        <div class="settings-toggle" id="autoApproveCourierToggle" onclick="toggleSetting('courier')"><div class="settings-knob"></div></div>
+      </div>
+      <div class="settings-row" style="border-top:1px solid var(--line); margin-top:16px; padding-top:16px;">
+        <div>
+          <div class="settings-title">Hamkorlar uchun avtomatik tasdiqlash</div>
+          <div class="settings-desc">Yoqilgan bo'lsa — ro'yxatdan o'tgan restoran/do'kon darhol (tekshiruvsiz) faollashadi.</div>
+        </div>
+        <div class="settings-toggle" id="autoApprovePartnerToggle" onclick="toggleSetting('partner')"><div class="settings-knob"></div></div>
+      </div>
+    </div>
+    <p style="font-size:12.5px; color:rgba(43,36,32,0.5); margin-top:14px;">
+      Eslatma: bu sozlama o'chirilganda ham, siz safarda yoki band bo'lsangiz — arizalar "Kuryerlar"/"Hamkorlar" bo'limida kutib turadi va yon paneldagi raqam orqali bildiriladi. Qulay vaqtda kirib ko'rib chiqishingiz mumkin.
+    </p>
+
+    <div class="settings-card" style="margin-top:20px;">
+      <div class="settings-title">Parolni o'zgartirish</div>
+      <div class="settings-desc" style="margin-bottom:14px;">Xavfsizlik uchun parolingizni vaqti-vaqti bilan yangilab turing.</div>
+
+      <label class="reg-label" style="margin-top:0;">Joriy parol</label>
+      <input type="password" id="currentPasswordInput" class="reg-input" placeholder="Joriy parolingiz" />
+
+      <label class="reg-label">Yangi parol</label>
+      <input type="password" id="newPasswordInput" class="reg-input" placeholder="Kamida 6 belgi" />
+
+      <label class="reg-label">Yangi parolni takrorlang</label>
+      <input type="password" id="newPasswordConfirmInput" class="reg-input" placeholder="Yangi parolni qayta kiriting" />
+
+      <button onclick="submitChangePassword()" style="margin-top:16px; background:var(--saffron); color:var(--charcoal); border:none; padding:12px 24px; border-radius:12px; font-weight:600; font-size:14px; cursor:pointer;">Parolni yangilash</button>
+      <div id="changePasswordStatus" style="margin-top:10px; font-size:12.5px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Hujjatlarni ko'rish/tasdiqlash oynasi -->
+<div class="doc-modal-overlay" id="docModalOverlay">
+  <div class="doc-modal">
+    <div class="doc-modal-header">
+      <h3 id="docModalTitle">Hujjatlar</h3>
+      <button class="close-btn-flat" onclick="closeDocModal()">✕</button>
+    </div>
+    <div class="doc-modal-body" id="docModalBody"></div>
+    <div class="doc-modal-footer">
+      <textarea id="rejectReasonInput" placeholder="Rad etish sababi (ixtiyoriy)" rows="2"></textarea>
+      <div style="display:flex; gap:10px; margin-top:10px;">
+        <button class="doc-reject-btn" onclick="submitDocDecision('reject')">Rad etish</button>
+        <button class="doc-approve-btn" onclick="submitDocDecision('approve')">Tasdiqlash</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================= BACKEND ULANISH SOZLAMALARI =================
+const API_BASE = 'https://SIZNING-SERVER-MANZILINGIZ.onrender.com/api/v1'; // ← backend manzilingizni shu yerga qo'ying
+const AUTH_TOKEN = localStorage.getItem('dostavka_admin_token') || null;
+
+async function apiFetch(path, options = {}) {
+  const res = await fetch(API_BASE + path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(AUTH_TOKEN ? { Authorization: 'Bearer ' + AUTH_TOKEN } : {}),
+      ...(options.headers || {}),
+    },
+  });
+  if (res.status === 401 || res.status === 403) {
+    localStorage.removeItem('dostavka_admin_token');
+    location.reload();
+    throw new Error('Sessiya tugagan, qaytadan kiring');
+  }
+  if (!res.ok) throw new Error('API xatosi: ' + res.status);
+  return res.json();
+}
+
+function statusClass(status){
+  if(status==='delivered') return 'status-delivered';
+  if(status==='cancelled') return 'status-cancelled';
+  if(status==='created') return 'status-created';
+  return 'status-other';
+}
+
+// ================= YUKLASH =================
+async function loadOverview(){
+  let data, loadErr = null;
+  try{ data = await apiFetch('/admin/analytics/overview'); }
+  catch(e){ loadErr = e.message; data = { total_orders:0, total_revenue:0, completed_orders:0, cancelled_orders:0 }; }
+
+  document.getElementById('statGrid').innerHTML = loadErr
+    ? `<div class="empty-note" style="color:var(--red);">Statistika yuklanmadi: ${loadErr}</div>`
+    : `
+    <div class="stat-card"><div class="stat-num mono">${Number(data.total_orders).toLocaleString()}</div><div class="stat-label">Jami buyurtmalar</div></div>
+    <div class="stat-card"><div class="stat-num mono">${(Number(data.total_revenue)/1000000).toFixed(1)}M</div><div class="stat-label">Jami tushum (so'm)</div></div>
+    <div class="stat-card"><div class="stat-num mono">${Number(data.completed_orders).toLocaleString()}</div><div class="stat-label">Yakunlangan</div></div>
+    <div class="stat-card"><div class="stat-num mono">${Number(data.cancelled_orders).toLocaleString()}</div><div class="stat-label">Bekor qilingan</div></div>
+  `;
+
+  try{
+    const orders = (await apiFetch('/admin/orders')).slice(0,5);
+    document.getElementById('recentOrdersBody').innerHTML = orders.map(o => `
+      <tr>
+        <td class="mono">#${o.id}</td><td>${o.user_name||'—'}</td><td>${o.partner_name||'—'}</td>
+        <td class="mono">${Number(o.total_amount).toLocaleString()} so'm</td>
+        <td><span class="status-pill ${statusClass(o.status)}">${o.status}</span></td>
+      </tr>`).join('') || '<tr><td colspan="5" class="empty-note">Buyurtmalar yo\'q</td></tr>';
+  } catch(e){
+    document.getElementById('recentOrdersBody').innerHTML = `<tr><td colspan="5" class="empty-note" style="color:var(--red);">Yuklanmadi: ${e.message}</td></tr>`;
+  }
+}
+
+async function loadOrders(){
+  try{
+    const orders = await apiFetch('/admin/orders');
+    document.getElementById('ordersBody').innerHTML = orders.map(o => `
+      <tr>
+        <td class="mono">#${o.id}</td><td>${o.user_name||'—'}</td><td>${o.partner_name||'—'}</td><td>${o.courier_name||'—'}</td>
+        <td class="mono">${Number(o.total_amount).toLocaleString()} so'm</td>
+        <td><span class="status-pill ${statusClass(o.status)}">${o.status}</span></td>
+        <td>${new Date(o.created_at).toLocaleString('uz-UZ')}</td>
+      </tr>`).join('') || '<tr><td colspan="7" class="empty-note">Buyurtmalar yo\'q</td></tr>';
+  } catch(e){
+    document.getElementById('ordersBody').innerHTML = `<tr><td colspan="7" class="empty-note" style="color:var(--red);">Yuklanmadi: ${e.message}</td></tr>`;
+  }
+}
+
+let allCouriers = [], allPartners = [];
+
+async function loadCouriers(){
+  try{ allCouriers = await apiFetch('/admin/couriers'); }
+  catch(e){
+    document.getElementById('couriersBody').innerHTML = `<tr><td colspan="9" class="empty-note" style="color:var(--red);">Yuklanmadi: ${e.message}</td></tr>`;
+    return;
+  }
+
+  const vehicleLabel = { foot:'🚶 Peshkom', bicycle:'🚲 Velosiped', moto:'🏍️ Mototsikl', car:'🚗 Avtomobil' };
+
+  document.getElementById('couriersBody').innerHTML = allCouriers.map(c => `
+    <tr>
+      <td>${c.full_name || '—'}</td><td class="mono">${c.phone_number}</td>
+      <td>${vehicleLabel[c.vehicle_type] || '—'}</td><td>${c.region||'—'}</td>
+      <td>★ ${c.rating}</td><td class="mono">${Number(c.balance||0).toLocaleString()} so'm</td>
+      <td><input class="commission-input" type="number" value="${c.commission_rate ?? 10}" onchange="updateCourierCommission(${c.id}, this.value)" />%</td>
+      <td><span class="badge ${verifBadgeClass(c.verification_status)}">${verifBadgeLabel(c.verification_status)}</span></td>
+      <td><button class="action-btn" onclick="openDocModal('courier', ${c.id})">Ko'rish</button></td>
+    </tr>`).join('') || '<tr><td colspan="9" class="empty-note">Kuryerlar yo\'q</td></tr>';
+  updatePendingBadges();
+}
+
+async function loadPartners(){
+  try{ allPartners = await apiFetch('/admin/partners'); }
+  catch(e){
+    document.getElementById('partnersBody').innerHTML = `<tr><td colspan="7" class="empty-note" style="color:var(--red);">Yuklanmadi: ${e.message}</td></tr>`;
+    return;
+  }
+
+  document.getElementById('partnersBody').innerHTML = allPartners.map(p => `
+    <tr>
+      <td>${p.business_name}</td><td>${p.business_type}</td><td>${p.region||'—'}</td><td>★ ${p.rating}</td>
+      <td><input class="commission-input" type="number" value="${p.commission_rate}" onchange="updateCommission(${p.id}, this.value)" />%</td>
+      <td><span class="badge ${verifBadgeClass(p.verification_status)}">${verifBadgeLabel(p.verification_status)}</span></td>
+      <td><button class="action-btn" onclick="openDocModal('partner', ${p.id})">Ko'rish</button></td>
+    </tr>`).join('') || '<tr><td colspan="7" class="empty-note">Hamkorlar yo\'q</td></tr>';
+  updatePendingBadges();
+}
+
+function verifBadgeClass(status){ return status === 'approved' ? 'verified' : (status === 'rejected' ? 'pending' : 'pending'); }
+function verifBadgeLabel(status){
+  if(status === 'approved') return 'Tasdiqlangan';
+  if(status === 'rejected') return 'Rad etilgan';
+  return 'Kutilmoqda';
+}
+
+function updatePendingBadges(){
+  const pendingCouriers = (allCouriers||[]).filter(c => c.verification_status === 'pending').length;
+  const pendingPartners = (allPartners||[]).filter(p => p.verification_status === 'pending').length;
+
+  const cBadge = document.getElementById('courierPendingBadge');
+  const pBadge = document.getElementById('partnerPendingBadge');
+
+  cBadge.textContent = pendingCouriers;
+  cBadge.style.display = pendingCouriers > 0 ? 'inline-block' : 'none';
+  pBadge.textContent = pendingPartners;
+  pBadge.style.display = pendingPartners > 0 ? 'inline-block' : 'none';
+}
+
+// ================= HUJJATLARNI KO'RISH / TASDIQLASH =================
+let docModalType = null, docModalId = null;
+
+function photoCard(url, label){
+  if(!url) return `<div class="doc-photo-card"><div class="doc-photo-missing">Yuklanmagan</div><div class="doc-photo-label">${label}</div></div>`;
+  const fullUrl = url.startsWith('http') ? url : API_BASE.replace('/api/v1','') + url;
+  return `<div class="doc-photo-card"><img src="${fullUrl}" onclick="window.open('${fullUrl}','_blank')" /><div class="doc-photo-label">${label}</div></div>`;
+}
+
+function openDocModal(type, id){
+  docModalType = type;
+  docModalId = id;
+  const source = type === 'courier' ? allCouriers : allPartners;
+  const item = source.find(x => x.id === id);
+  if(!item) return;
+
+  document.getElementById('rejectReasonInput').value = '';
+
+  if(type === 'courier'){
+    const vehicleLabel = { foot:'Peshkom', bicycle:'Velosiped', moto:'Mototsikl', car:'Avtomobil' };
+    document.getElementById('docModalTitle').textContent = item.full_name || 'Kuryer';
+    document.getElementById('docModalBody').innerHTML = `
+      <div class="doc-field-row"><span>Transport turi</span><span>${vehicleLabel[item.vehicle_type]||'—'}</span></div>
+      <div class="doc-field-row"><span>Tug'ilgan sana</span><span>${item.birth_date ? new Date(item.birth_date).toLocaleDateString('uz-UZ') : '—'}</span></div>
+      <div class="doc-field-row"><span>Hujjat raqami</span><span class="mono">${item.id_document_number||'—'}</span></div>
+      ${item.vehicle_type==='car'||item.vehicle_type==='moto' ? `
+      <div class="doc-field-row"><span>Guvohnoma raqami</span><span class="mono">${item.driver_license_number||'—'}</span></div>
+      <div class="doc-field-row"><span>Davlat raqami</span><span class="mono">${item.vehicle_plate_number||'—'}</span></div>` : ''}
+      <div class="doc-photo-grid">
+        ${photoCard(item.id_document_photo_url, 'Hujjat surati')}
+        ${photoCard(item.selfie_photo_url, 'Selfie')}
+        ${item.vehicle_type==='car'||item.vehicle_type==='moto' ? photoCard(item.driver_license_photo_url, 'Guvohnoma surati') : ''}
+        ${item.vehicle_type==='car'||item.vehicle_type==='moto' ? photoCard(item.vehicle_photo_url, 'Transport surati') : ''}
+      </div>
+      ${item.rejection_reason ? `<div class="doc-field-row" style="color:var(--red);"><span>Oldingi rad etish sababi</span><span>${item.rejection_reason}</span></div>` : ''}
+    `;
+  } else {
+    document.getElementById('docModalTitle').textContent = item.business_name;
+    document.getElementById('docModalBody').innerHTML = `
+      <div class="doc-field-row"><span>Egasi F.I.Sh</span><span>${item.owner_full_name||'—'}</span></div>
+      <div class="doc-field-row"><span>Pasport raqami</span><span class="mono">${item.owner_passport_number||'—'}</span></div>
+      <div class="doc-field-row"><span>STIR/litsenziya raqami</span><span class="mono">${item.business_license_number||'—'}</span></div>
+      <div class="doc-field-row"><span>Manzil</span><span>${item.address_text||'—'}</span></div>
+      <div class="doc-photo-grid">
+        ${photoCard(item.owner_passport_photo_url, 'Pasport surati')}
+        ${photoCard(item.business_license_photo_url, 'Litsenziya surati')}
+        ${photoCard(item.storefront_photo_url, 'Tashqi ko\'rinishi')}
+      </div>
+      ${item.rejection_reason ? `<div class="doc-field-row" style="color:var(--red);"><span>Oldingi rad etish sababi</span><span>${item.rejection_reason}</span></div>` : ''}
+    `;
+  }
+
+  document.getElementById('docModalOverlay').classList.add('open');
+}
+
+function closeDocModal(){
+  document.getElementById('docModalOverlay').classList.remove('open');
+}
+
+async function submitDocDecision(decision){
+  const reason = document.getElementById('rejectReasonInput').value.trim();
+  const path = docModalType === 'courier' ? '/admin/couriers' : '/admin/partners';
+
+  try{
+    if(decision === 'approve'){
+      await apiFetch(`${path}/${docModalId}/verify`, { method:'PATCH' });
+    } else {
+      await apiFetch(`${path}/${docModalId}/reject`, { method:'PATCH', body: JSON.stringify({ reason }) });
+    }
+  } catch(e){ alert('Xato: '+e.message); return; }
+
+  closeDocModal();
+  if(docModalType === 'courier') loadCouriers(); else loadPartners();
+}
+
+async function updateCourierCommission(id, value){
+  try{ await apiFetch(`/admin/couriers/${id}/commission`, { method:'PATCH', body: JSON.stringify({ commission_rate: Number(value) }) }); }
+  catch(e){ alert('Xato: '+e.message); }
+}
+
+async function updateCommission(id, value){
+  try{ await apiFetch(`/admin/partners/${id}/commission`, { method:'PATCH', body: JSON.stringify({ commission_rate: Number(value) }) }); }
+  catch(e){ alert('Xato: '+e.message); }
+}
+
+// ================= SOZLAMALAR (AVTOMATIK TASDIQLASH) =================
+let currentSettings = { auto_approve_couriers: false, auto_approve_partners: false };
+
+async function loadSettings(){
+  try{
+    currentSettings = await apiFetch('/admin/settings');
+  } catch(e){
+    console.warn('[API] Sozlamalar yuklanmadi:', e.message);
+  }
+  document.getElementById('autoApproveCourierToggle').classList.toggle('on', !!currentSettings.auto_approve_couriers);
+  document.getElementById('autoApprovePartnerToggle').classList.toggle('on', !!currentSettings.auto_approve_partners);
+}
+
+async function toggleSetting(kind){
+  const key = kind === 'courier' ? 'auto_approve_couriers' : 'auto_approve_partners';
+  const toggleId = kind === 'courier' ? 'autoApproveCourierToggle' : 'autoApprovePartnerToggle';
+  const newValue = !currentSettings[key];
+
+  currentSettings[key] = newValue;
+  document.getElementById(toggleId).classList.toggle('on', newValue);
+
+  try{
+    await apiFetch('/admin/settings', { method:'PATCH', body: JSON.stringify({ [key]: newValue }) });
+  } catch(e){
+    alert('Sozlama saqlanmadi: ' + e.message);
+    currentSettings[key] = !newValue;
+    document.getElementById(toggleId).classList.toggle('on', !newValue);
+  }
+}
+
+// ================= NAVIGATSIYA =================
+const SERVICE_LABELS = { delivery:'🍽️ Dostavka', taxi:'🚕 Taksi', cargo:'📦 Dostavka (yuk)', door_to_door:'🚪 Eshikdan eshikgacha', intercity:'🚖 Shaharlararo', sklad:'🏬 Sklad' };
+let allTariffs = [];
+let editingTariffId = null;
+
+async function loadTariffs(){
+  try{ allTariffs = await apiFetch('/admin/tariffs'); }
+  catch(e){
+    document.getElementById('tariffGroups').innerHTML = `<div class="empty-note" style="color:var(--red);">Tariflar yuklanmadi: ${e.message}</div>`;
+    return;
+  }
+  renderTariffs();
+}
+
+function renderTariffs(){
+  const container = document.getElementById('tariffGroups');
+  const order = ['delivery','taxi','cargo','door_to_door','intercity','sklad'];
+  container.innerHTML = order.map(type => {
+    const items = allTariffs.filter(t => t.service_type === type);
+    const cards = items.map(t => `
+      <div class="tariff-card">
+        <div>
+          <div class="tariff-card-name">${t.name}</div>
+          <div class="tariff-card-detail">Boshlang'ich: ${Number(t.base_fare).toLocaleString()} so'm · km: ${Number(t.price_per_km).toLocaleString()} so'm ${Number(t.price_per_minute)>0 ? '· daq: '+Number(t.price_per_minute).toLocaleString()+' so\'m' : ''} · Eng kam: ${Number(t.minimum_fare).toLocaleString()} so'm</div>
+        </div>
+        <div class="tariff-card-actions">
+          <button class="tariff-edit-btn" onclick='openTariffForm(${JSON.stringify(t).replace(/'/g,"&apos;")})'>Tahrirlash</button>
+          <div class="tariff-toggle ${t.is_active?'on':''}" onclick="toggleTariffActive(${t.id}, ${!t.is_active})"><div class="tariff-toggle-knob"></div></div>
+        </div>
+      </div>`).join('') || '<div class="empty-note">Bu xizmat uchun hali tarif yo\'q</div>';
+    return `<div class="tariff-group-title">${SERVICE_LABELS[type]}</div>${cards}`;
+  }).join('');
+}
+
+function openTariffForm(tariff){
+  editingTariffId = tariff?.id || null;
+  document.getElementById('tariffModalTitle').textContent = tariff ? 'Tarifni tahrirlash' : 'Yangi tarif';
+  document.getElementById('tariffServiceType').value = tariff?.service_type || 'delivery';
+  document.getElementById('tariffName').value = tariff?.name || '';
+  document.getElementById('tariffBaseFare').value = tariff?.base_fare ?? '';
+  document.getElementById('tariffPerKm').value = tariff?.price_per_km ?? '';
+  document.getElementById('tariffPerMinute').value = tariff?.price_per_minute ?? '';
+  document.getElementById('tariffMinimum').value = tariff?.minimum_fare ?? '';
+  document.getElementById('tariffModalOverlay').style.display = 'flex';
+}
+function closeTariffForm(){ document.getElementById('tariffModalOverlay').style.display = 'none'; }
+
+async function saveTariff(){
+  const payload = {
+    service_type: document.getElementById('tariffServiceType').value,
+    name: document.getElementById('tariffName').value.trim(),
+    base_fare: Number(document.getElementById('tariffBaseFare').value || 0),
+    price_per_km: Number(document.getElementById('tariffPerKm').value || 0),
+    price_per_minute: Number(document.getElementById('tariffPerMinute').value || 0),
+    minimum_fare: Number(document.getElementById('tariffMinimum').value || 0),
+  };
+  if(!payload.name){ alert('Tarif nomini kiriting'); return; }
+
+  try{
+    if(editingTariffId){
+      await apiFetch(`/admin/tariffs/${editingTariffId}`, { method:'PATCH', body: JSON.stringify(payload) });
+    } else {
+      await apiFetch('/admin/tariffs', { method:'POST', body: JSON.stringify(payload) });
+    }
+  } catch(e){
+    alert('Saqlashda xato: ' + e.message);
+    return;
+  }
+  closeTariffForm();
+  loadTariffs();
+}
+
+async function toggleTariffActive(id, newValue){
+  try{ await apiFetch(`/admin/tariffs/${id}`, { method:'PATCH', body: JSON.stringify({ is_active: newValue }) }); }
+  catch(e){ alert('Xato: ' + e.message); }
+  loadTariffs();
+}
+
+function switchView(view){
+  document.querySelectorAll('.nav-item').forEach((el,i) => el.classList.toggle('active',
+    ['overview','orders','couriers','partners','tariffs','settings'][i] === view));
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-'+view).classList.add('active');
+
+  if(view==='overview') loadOverview();
+  if(view==='orders') loadOrders();
+  if(view==='couriers') loadCouriers();
+  if(view==='partners') loadPartners();
+  if(view==='tariffs') loadTariffs();
+  if(view==='settings') loadSettings();
+}
+
+// ================= KIRISH (telefon + parol) =================
+async function submitAdminLogin(){
+  const phone = document.getElementById('loginPhone').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const btn = document.getElementById('loginSubmitBtn');
+  const statusEl = document.getElementById('loginStatus');
+
+  if(!phone || !password){ statusEl.textContent = 'Telefon raqam va parolni kiriting'; return; }
+
+  btn.disabled = true;
+  statusEl.textContent = 'Kirilmoqda...';
+  try{
+    const res = await fetch(API_BASE + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone_number: phone, password, role: 'admin' }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('API xatosi: ' + res.status));
+    localStorage.setItem('dostavka_admin_token', data.token);
+    statusEl.textContent = 'Muvaffaqiyatli! Yuklanmoqda...';
+    setTimeout(() => location.reload(), 400);
+  } catch(e){
+    statusEl.textContent = e.message.includes('fetch')
+      ? 'Serverga ulanib bo\'lmadi. Backend manzilini tekshiring.'
+      : ('Xato: ' + e.message);
+    btn.disabled = false;
+  }
+}
+
+function adminLogout(){
+  localStorage.removeItem('dostavka_admin_token');
+  location.reload();
+}
+
+async function submitChangePassword(){
+  const currentPassword = document.getElementById('currentPasswordInput').value;
+  const newPassword = document.getElementById('newPasswordInput').value;
+  const confirmPassword = document.getElementById('newPasswordConfirmInput').value;
+  const statusEl = document.getElementById('changePasswordStatus');
+
+  if(!currentPassword || !newPassword || !confirmPassword){
+    statusEl.style.color = 'var(--red)'; statusEl.textContent = 'Barcha maydonlarni to\'ldiring'; return;
+  }
+  if(newPassword.length < 6){
+    statusEl.style.color = 'var(--red)'; statusEl.textContent = 'Yangi parol kamida 6 belgidan iborat bo\'lishi kerak'; return;
+  }
+  if(newPassword !== confirmPassword){
+    statusEl.style.color = 'var(--red)'; statusEl.textContent = 'Yangi parollar mos kelmadi'; return;
+  }
+
+  statusEl.style.color = 'inherit'; statusEl.textContent = 'Yangilanmoqda...';
+  try{
+    await apiFetch('/admin/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    });
+    statusEl.style.color = 'var(--paprika)';
+    statusEl.textContent = 'Parol muvaffaqiyatli yangilandi ✓';
+    document.getElementById('currentPasswordInput').value = '';
+    document.getElementById('newPasswordInput').value = '';
+    document.getElementById('newPasswordConfirmInput').value = '';
+  } catch(e){
+    statusEl.style.color = 'var(--red)';
+    statusEl.textContent = 'Xato: ' + e.message;
+  }
+}
+
+(function bootstrapAdminPanel(){
+  if(!AUTH_TOKEN){
+    document.getElementById('loginOverlay').style.display = 'flex';
+    return;
+  }
+  loadOverview();
+  loadCouriers();
+  loadPartners();
+})();
+</script>
+</body>
+</html>

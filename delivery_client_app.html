@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProGo — Buyurtma bering</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{
+    --paprika:#189A55;
+    --saffron:#5FD98A;
+    --teal:#0F3D26;
+    --cream:#F1F7F3;
+    --charcoal:#0A0F0B;
+    --line: rgba(10,15,11,0.12);
+    --card: #FFFFFF;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--cream); color:var(--charcoal);
+    font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.display{ font-family:'Fraunces',serif; letter-spacing:-0.01em; }
+  .mono{ font-family:'JetBrains Mono',monospace; }
+
+  /* ===== HEADER ===== */
+  header{
+    position:sticky; top:0; z-index:20;
+    background:var(--teal); color:var(--cream);
+    padding:16px 20px; overflow:hidden;
+  }
+  header::before{
+    content:''; position:absolute; inset:0; opacity:0.14; pointer-events:none;
+    background-image:
+      linear-gradient(45deg, #000 25%, transparent 25%),
+      linear-gradient(-45deg, #000 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #000 75%),
+      linear-gradient(-45deg, transparent 75%, #000 75%);
+    background-size:20px 20px;
+    background-position:0 0, 0 10px, 10px -10px, -10px 0px;
+  }
+  header > *{ position:relative; z-index:1; }
+  .header-top{ display:flex; justify-content:space-between; align-items:center; }
+  .brand{ font-size:22px; font-weight:600; display:flex; align-items:center; gap:8px;}
+  .brand .dot{ width:8px; height:8px; border-radius:50%; background:var(--saffron); }
+  .location{ font-size:12px; opacity:0.75; margin-top:4px; cursor:pointer; }
+  .search-bar{
+    margin-top:14px; background:rgba(250,243,231,0.1); border:1px solid rgba(250,243,231,0.25);
+    border-radius:12px; padding:11px 14px; color:var(--cream); font-size:14px;
+  }
+  .search-bar::placeholder{ color:rgba(250,243,231,0.55); }
+
+  /* ===== CATEGORY CHIPS ===== */
+  /* ===== XIZMAT TANLASH ===== */
+  .service-picker{ display:flex; gap:10px; padding:16px 20px 4px; overflow-x:auto; scrollbar-width:none; }
+  .service-picker::-webkit-scrollbar{ display:none; }
+  .service-pick-card{
+    flex:0 0 auto; width:78px; display:flex; flex-direction:column; align-items:center; gap:6px;
+    padding:14px 8px; border-radius:16px; background:var(--card); border:1.5px solid var(--line);
+    font-size:11.5px; font-weight:600; cursor:pointer; color:rgba(43,36,32,0.6);
+  }
+  .service-pick-card.active{ border-color:var(--paprika); background:rgba(193,68,14,0.06); color:var(--paprika); }
+  .service-pick-icon{ font-size:24px; }
+
+  .service-grid{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .service-grid-card{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:16px 6px; font-size:11.5px; font-weight:600; text-align:center; cursor:pointer;
+    color:rgba(43,36,32,0.75);
+  }
+  .service-grid-card:active{ background:rgba(193,68,14,0.06); }
+  .service-grid-icon{ font-size:26px; }
+  .back-row{ font-size:13.5px; font-weight:600; color:var(--paprika); cursor:pointer; padding:14px 0 6px; }
+
+  .toggle-switch{ position:relative; display:inline-block; width:44px; height:26px; flex-shrink:0; }
+  .toggle-switch input{ opacity:0; width:0; height:0; }
+  .toggle-switch-slider{ position:absolute; cursor:pointer; inset:0; background:#d8d8d8; border-radius:26px; transition:0.2s; }
+  .toggle-switch-slider::before{ content:""; position:absolute; height:20px; width:20px; left:3px; bottom:3px; background:#fff; border-radius:50%; transition:0.2s; }
+  .toggle-switch input:checked + .toggle-switch-slider{ background:var(--paprika); }
+  .toggle-switch input:checked + .toggle-switch-slider::before{ transform:translateX(18px); }
+
+  .svc-price-box{
+    margin-top:16px; background:var(--teal); color:var(--cream); border-radius:14px; padding:14px 16px;
+    display:flex; justify-content:space-between; align-items:center; font-size:14px; font-weight:600;
+  }
+  .svc-tariff-card{
+    background:#fff; border:1.5px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:8px;
+    display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-size:13.5px;
+  }
+  .svc-tariff-card.selected{ border-color:var(--paprika); background:rgba(193,68,14,0.05); }
+
+  .chips{ display:flex; gap:8px; overflow-x:auto; padding:14px 20px 4px; scrollbar-width:none;}
+  .chips::-webkit-scrollbar{display:none;}
+  .chip{
+    flex:0 0 auto; padding:8px 16px; border-radius:999px; font-size:13px; font-weight:500;
+    background:var(--card); border:1px solid var(--line); white-space:nowrap; cursor:pointer;
+    transition: all .15s ease;
+  }
+  .chip.active{ background:var(--paprika); color:#fff; border-color:var(--paprika); }
+
+  /* ===== RESTAURANT LIST ===== */
+  .section-title{ padding:18px 20px 8px; font-size:20px; font-weight:600; }
+  .restaurant-grid{ padding:4px 20px 100px; display:flex; flex-direction:column; gap:14px; }
+  .r-card{
+    background:var(--card); border-radius:18px; overflow:hidden; border:1px solid var(--line);
+    display:flex; cursor:pointer; transition: transform .15s ease;
+  }
+  .r-card:active{ transform: scale(0.98); }
+  .r-photo{
+    width:104px; flex:0 0 104px; background:linear-gradient(135deg, var(--saffron), var(--paprika));
+    position:relative;
+  }
+  .r-photo .emoji{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:38px; }
+  .r-info{ padding:12px 14px; flex:1; min-width:0; }
+  .r-name{ font-size:16px; font-weight:600; margin:0 0 3px; font-family:'Fraunces',serif; }
+  .r-meta{ font-size:12.5px; color:rgba(43,36,32,0.6); display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+  .r-rating{ color:var(--paprika); font-weight:600; }
+  .r-tags{ margin-top:6px; font-size:11.5px; color:rgba(43,36,32,0.5); }
+
+  /* ===== MENU MODAL ===== */
+  .sheet-overlay{
+    position:fixed; inset:0; background:rgba(27,20,15,0.45); z-index:30;
+    display:none; align-items:flex-end;
+  }
+  .sheet-overlay.open{ display:flex; }
+  .sheet{
+    background:var(--cream); width:100%; max-height:88vh; overflow-y:auto;
+    border-radius:24px 24px 0 0; animation: slideUp .25s ease;
+  }
+  @keyframes slideUp{ from{ transform:translateY(24px); opacity:0;} to{transform:translateY(0); opacity:1;} }
+  .sheet-hero{
+    height:130px; background:linear-gradient(135deg, var(--teal), #0f2e28);
+    display:flex; align-items:flex-end; padding:16px 20px; position:relative;
+  }
+  .sheet-hero .close-btn{
+    position:absolute; top:14px; right:16px; background:rgba(250,243,231,0.15); color:#fff;
+    border:none; width:30px; height:30px; border-radius:50%; font-size:16px; cursor:pointer;
+  }
+  .sheet-hero h2{ color:var(--cream); margin:0; font-size:24px; }
+  .menu-item{
+    display:flex; justify-content:space-between; align-items:center; gap:12px;
+    padding:16px 20px; border-bottom:1px solid var(--line);
+  }
+  .menu-item-name{ font-weight:600; font-size:15px; }
+  .menu-item-desc{ font-size:12.5px; color:rgba(43,36,32,0.55); margin-top:3px; }
+  .menu-item-price{ font-size:14px; margin-top:6px; color:var(--paprika); font-weight:600; }
+  .add-btn{
+    width:34px; height:34px; border-radius:50%; border:1.5px solid var(--paprika); background:#fff;
+    color:var(--paprika); font-size:18px; cursor:pointer; flex:0 0 34px;
+  }
+  .add-btn.added{ background:var(--paprika); color:#fff; }
+
+  /* ===== CART BAR ===== */
+  .cart-bar{
+    position:fixed; left:16px; right:16px; bottom:76px; z-index:25;
+    background:var(--paprika); color:#fff; border-radius:16px; padding:14px 18px;
+    display:none; justify-content:space-between; align-items:center;
+    box-shadow:0 10px 30px rgba(193,68,14,0.35); cursor:pointer;
+  }
+  .cart-bar.show{ display:flex; }
+
+  /* ===== PASTKI NAVIGATSIYA ===== */
+  .bottom-nav{
+    position:fixed; left:0; right:0; bottom:0; z-index:20; background:#fff;
+    border-top:1px solid var(--line); display:flex; padding:8px 0 max(8px, env(safe-area-inset-bottom));
+  }
+  .nav-tab{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; font-size:11px;
+    color:rgba(43,36,32,0.45); cursor:pointer; font-weight:500;
+  }
+  .nav-tab span{ font-size:19px; }
+  .nav-icon{ width:23px; height:23px; }
+  .nav-icon svg{ width:100%; height:100%; }
+  .nav-tab.active{ color:var(--paprika); }
+
+  /* ===== PROFIL ===== */
+  .profile-card{
+    display:flex; align-items:center; gap:14px; background:var(--card); border:1px solid var(--line);
+    border-radius:16px; padding:18px; margin-bottom:18px;
+  }
+  .profile-avatar{
+    width:52px; height:52px; border-radius:50%; background:var(--teal); color:#fff; font-size:24px;
+    display:flex; align-items:center; justify-content:center; flex:0 0 52px;
+  }
+  .profile-name{ font-weight:600; font-size:16px; }
+  .profile-phone{ font-size:12.5px; color:rgba(43,36,32,0.55); margin-top:2px; }
+  .profile-menu-item{
+    background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px 16px;
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:14px;
+    cursor:pointer; color:rgba(43,36,32,0.45);
+  }
+  .profile-menu-item span:first-child{ color:var(--charcoal); font-weight:500; }
+  .profile-menu-item.logout span{ color:var(--paprika); font-weight:600; }
+
+  /* ===== BUYURTMALAR TARIXI ===== */
+  .history-card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:10px;
+  }
+  .history-top{ display:flex; justify-content:space-between; font-size:13.5px; font-weight:600; }
+  .history-sub{ font-size:12px; color:rgba(43,36,32,0.5); margin-top:4px; }
+  .cart-bar .count{ font-size:13px; opacity:0.85; }
+  .cart-bar .total{ font-size:16px; font-weight:600; }
+
+  /* ===== ORDER TRACKING (signature element) ===== */
+  .track-overlay{
+    position:fixed; inset:0; background:var(--cream); z-index:40; display:none;
+    flex-direction:column;
+  }
+  .track-overlay.open{ display:flex; }
+  .track-header{ padding:20px; display:flex; justify-content:space-between; align-items:center; }
+  .track-header h2{ margin:0; font-size:20px; }
+  .track-body{ padding:0 24px; flex:1; }
+  .journey{ position:relative; padding-left:34px; margin-top:20px; }
+  .journey-line{
+    position:absolute; left:11px; top:6px; bottom:6px; width:2px;
+    background: var(--line);
+  }
+  .journey-fill{
+    position:absolute; left:11px; top:6px; width:2px; background:var(--paprika);
+    transition: height .6s ease;
+  }
+  .journey-step{ position:relative; padding-bottom:34px; }
+  .journey-dot{
+    position:absolute; left:-34px; top:0; width:24px; height:24px; border-radius:50%;
+    background:#fff; border:2px solid var(--line); display:flex; align-items:center; justify-content:center;
+    font-size:12px; transition: all .3s ease;
+  }
+  .journey-step.done .journey-dot{ background:var(--paprika); border-color:var(--paprika); color:#fff; }
+  .journey-step.active .journey-dot{ border-color:var(--paprika); color:var(--paprika); animation:pulse 1.4s infinite; }
+  @keyframes pulse{ 0%{box-shadow:0 0 0 0 rgba(193,68,14,0.35);} 70%{box-shadow:0 0 0 8px rgba(193,68,14,0);} 100%{box-shadow:0 0 0 0 rgba(193,68,14,0);} }
+  .journey-title{ font-weight:600; font-size:14.5px; }
+  .journey-sub{ font-size:12px; color:rgba(43,36,32,0.55); margin-top:2px; }
+  #clientMap{ height:200px; width:100%; border-radius:16px; margin-top:6px; z-index:1; }
+
+  /* ===== MANZILLAR ===== */
+  .address-card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px;
+    margin-bottom:10px; cursor:pointer; display:flex; justify-content:space-between; align-items:center;
+  }
+  .address-card.selected{ border-color:var(--paprika); background:rgba(193,68,14,0.05); }
+  .address-card-title{ font-weight:600; font-size:14.5px; }
+  .address-card-text{ font-size:12.5px; color:rgba(43,36,32,0.55); margin-top:2px; }
+  .address-card-check{ color:var(--paprika); font-size:18px; }
+  .add-address-btn{
+    width:100%; background:rgba(43,36,32,0.06); border:1px dashed var(--line); color:var(--charcoal);
+    padding:14px; border-radius:14px; font-weight:600; font-size:14px; cursor:pointer; margin:6px 0 20px;
+  }
+  .addr-field-label{ font-size:12px; font-weight:600; color:rgba(43,36,32,0.6); display:block; margin:12px 0 5px; }
+  .addr-field-input{
+    width:100%; padding:12px; border-radius:10px; border:1px solid var(--line); font-size:14px;
+    font-family:inherit; background:#fff;
+  }
+  .locate-btn{
+    width:100%; margin-top:14px; background:var(--teal); color:#fff; border:none; padding:13px;
+    border-radius:12px; font-weight:600; font-size:14px; cursor:pointer;
+  }
+  .save-address-btn{
+    width:100%; margin-top:16px; background:var(--paprika); color:#fff; border:none; padding:14px;
+    border-radius:12px; font-weight:600; font-size:15px; cursor:pointer;
+  }
+  .map-pin-icon{
+    width:30px; height:30px; border-radius:50% 50% 50% 0; transform:rotate(-45deg);
+    display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:0 2px 6px rgba(0,0,0,0.3);
+  }
+  .map-pin-icon span{ transform:rotate(45deg); }
+  .map-pin-pickup{ background:var(--paprika); }
+  .map-pin-dropoff{ background:var(--teal); }
+  .map-pin-courier{
+    width:26px; height:26px; border-radius:50%; background:var(--saffron); border:3px solid #fff;
+    box-shadow:0 2px 8px rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; font-size:13px;
+  }
+  .live-status{
+    margin-top:12px; font-size:13.5px; font-weight:600; color:var(--teal); display:flex; align-items:center; gap:6px;
+  }
+  .track-eta{
+    background:var(--teal); color:var(--cream); border-radius:16px; padding:16px 18px; margin-top:6px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .track-eta .num{ font-family:'Fraunces',serif; font-size:26px; }
+</style>
+</head>
+<body>
+
+<!-- Telegram orqali kirish ekrani -->
+<div id="loginOverlay" style="position:fixed; inset:0; z-index:50; background:var(--teal); color:var(--cream); display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:30px;">
+  <div style="font-size:44px; margin-bottom:14px;">🍽️</div>
+  <h1 class="display" style="margin:0 0 8px; font-size:24px;" id="authTitle">ProGo'ga xush kelibsiz</h1>
+  <p style="opacity:0.75; font-size:13.5px; max-width:280px; margin-bottom:20px;">Telefon raqamingiz — login, parolingiz — doimiy parolingiz bo'ladi.</p>
+
+  <div id="authRegisterFields" style="width:100%; max-width:280px;">
+    <input type="text" id="authFullName" placeholder="Ism Familiya" style="width:100%; padding:13px 16px; border-radius:12px; border:none; font-size:14.5px; margin-bottom:10px;" />
+  </div>
+  <input type="tel" id="authPhone" placeholder="+998 90 123 45 67" style="width:100%; max-width:280px; padding:13px 16px; border-radius:12px; border:none; font-size:14.5px; margin-bottom:10px;" />
+  <input type="password" id="authPassword" placeholder="Parol" style="width:100%; max-width:280px; padding:13px 16px; border-radius:12px; border:none; font-size:14.5px; margin-bottom:14px;" />
+
+  <button id="authSubmitBtn" onclick="submitAuth()" style="width:100%; max-width:280px; background:var(--saffron); color:var(--charcoal); border:none; padding:15px 28px; border-radius:14px; font-weight:600; font-size:15px; cursor:pointer;">Kirish</button>
+  <div id="authSwitchLink" onclick="toggleAuthMode()" style="margin-top:16px; font-size:13px; text-decoration:underline; cursor:pointer; opacity:0.85;">Hisobingiz yo'qmi? Ro'yxatdan o'tish</div>
+  <div id="loginStatus" style="margin-top:14px; font-size:12.5px; opacity:0.8;"></div>
+
+  <div style="display:flex; align-items:center; gap:10px; width:100%; max-width:280px; margin:18px 0 12px; opacity:0.6;">
+    <div style="flex:1; height:1px; background:var(--cream);"></div>
+    <span style="font-size:12px;">yoki</span>
+    <div style="flex:1; height:1px; background:var(--cream);"></div>
+  </div>
+
+  <div id="googleLoginBtn" style="margin-bottom:10px;"></div>
+  <div id="telegramLoginBtn"></div>
+</div>
+
+<header>
+  <div class="header-top">
+    <div class="brand"><span class="dot"></span>ProGo</div>
+    <div class="mono" style="font-size:12px;">🛵</div>
+  </div>
+  <div class="location" id="locationText" onclick="openAddressManager()">📍 Toshkent, Chilonzor tumani ›</div>
+  <input class="search-bar" id="homeSearchInput" placeholder="Nima qidiryapsiz?" onfocus="openFoodView()" />
+</header>
+
+<div id="homeView">
+<div class="service-grid">
+  <div class="service-grid-card" onclick="openFoodView()">
+    <span class="service-grid-icon">🍽️</span><span>Taom yetkazish</span>
+  </div>
+  <div class="service-grid-card" onclick="selectHomeService('taxi')">
+    <span class="service-grid-icon">🚕</span><span>Taksi</span>
+  </div>
+  <div class="service-grid-card" onclick="selectHomeService('cargo')">
+    <span class="service-grid-icon">📦</span><span>Dostavka</span>
+  </div>
+  <div class="service-grid-card" onclick="openSkladView()">
+    <span class="service-grid-icon">🏬</span><span>Sklad</span>
+  </div>
+  <div class="service-grid-card" onclick="selectHomeService('intercity')">
+    <span class="service-grid-icon">🚖</span><span>Shaharlararo</span>
+  </div>
+</div>
+
+<div class="section-title" style="margin-top:22px;">So'nggi buyurtmalar</div>
+<div id="recentOrdersHint" style="text-align:center; padding:24px 16px; opacity:0.5; font-size:13px;">Hali buyurtma tarixi yo'q</div>
+</div>
+
+<!-- Taom yetkazish: restoranlar ro'yxati -->
+<div id="foodView" style="display:none;">
+  <div class="back-row" onclick="closeFoodView()">‹ Orqaga</div>
+  <div class="chips" id="chips"></div>
+  <div class="section-title">Sizga yaqin restoranlar</div>
+  <div class="restaurant-grid" id="restaurantGrid"></div>
+</div>
+
+<!-- Sklad: naqd pulda yetkazib beriladigan tovarlar -->
+<div id="skladView" style="display:none;">
+  <div class="back-row" onclick="closeSkladView()">‹ Orqaga</div>
+  <div style="background:#FFF7E6; border:1px solid #F0D48A; border-radius:14px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:rgba(43,36,32,0.75);">
+    💵 Sklad'da to'lov naqd — buyurtma yetib kelganda kuryerga to'laysiz.
+  </div>
+  <div class="section-title">Sklad va do'konlar</div>
+  <div class="restaurant-grid" id="skladGrid"></div>
+</div>
+
+
+<!-- Buyurtmalarim -->
+<div id="ordersHistoryView" style="display:none; padding:16px 20px 100px;">
+  <div class="section-title" style="padding:2px 0 14px;">Buyurtmalarim</div>
+  <div id="ordersHistoryList"></div>
+</div>
+
+<!-- Profil -->
+<div id="profileView" style="display:none; padding:16px 20px 100px;">
+  <div class="section-title" style="padding:2px 0 14px;">Profil</div>
+  <div class="profile-card">
+    <div class="profile-avatar">👤</div>
+    <div>
+      <div class="profile-name" id="profileFullName">—</div>
+      <div class="profile-phone mono" id="profilePhone">—</div>
+    </div>
+  </div>
+
+  <div class="profile-menu-item" onclick="openAddressManager()">
+    <span>📍 Yetkazish manzillari</span><span>›</span>
+  </div>
+  <div class="profile-menu-item" onclick="switchTab('orders')">
+    <span>📋 Buyurtmalarim</span><span>›</span>
+  </div>
+  <div class="profile-menu-item" onclick="openEditNamePrompt()">
+    <span>✎ Ismni tahrirlash</span><span>›</span>
+  </div>
+  <div class="profile-menu-item logout" onclick="logoutClient()">
+    <span>🚪 Chiqish</span>
+  </div>
+</div>
+
+<!-- Pastki navigatsiya -->
+<div class="bottom-nav">
+  <div class="nav-tab active" id="navHomeBtn" onclick="switchTab('home')">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg></span>
+    Bosh sahifa
+  </div>
+  <div class="nav-tab" id="navOrdersBtn" onclick="switchTab('orders')">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M8 10h8M8 14h8M8 18h5"/></svg></span>
+    Buyurtmalar
+  </div>
+  <div class="nav-tab" id="navProfileBtn" onclick="switchTab('profile')">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>
+    Profil
+  </div>
+</div>
+
+<!-- Xizmat so'rovi formasi (Taksi / Yuk / Eshikdan-eshikgacha) -->
+<div class="sheet-overlay" id="serviceFormOverlay">
+  <div class="sheet" style="max-height:92vh;">
+    <div class="sheet-hero" style="height:auto; padding:18px 20px;">
+      <button class="close-btn" onclick="closeServiceForm()">✕</button>
+      <h2 id="serviceFormTitle" style="font-size:19px;">Taksi chaqirish</h2>
+    </div>
+    <div style="padding:16px 20px 24px;">
+      <label class="addr-field-label">Qayerdan</label>
+      <input type="text" id="svcPickupText" class="addr-field-input" placeholder="Olib ketish manzili" />
+      <button class="locate-btn" style="margin-top:8px; padding:10px;" onclick="detectServiceLocation('pickup')">📍 Joriy joylashuvim</button>
+
+      <label class="addr-field-label" style="margin-top:16px;">Qayerga</label>
+      <input type="text" id="svcDropoffText" class="addr-field-input" placeholder="Borish manzili" />
+      <button class="locate-btn" style="margin-top:8px; padding:10px;" onclick="detectServiceLocation('dropoff')">📍 Xaritadan tanlash (joriy joylashuv)</button>
+
+      <div id="svcNotesWrap" style="display:none;">
+        <label class="addr-field-label">Izoh</label>
+        <input type="text" id="svcNotes" class="addr-field-input" placeholder="Masalan: yuk tavsifi" />
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; background:var(--cream); border-radius:12px; padding:12px 14px;">
+          <div>
+            <div style="font-size:13.5px; font-weight:600;">Eshikdan eshikgacha</div>
+            <div style="font-size:11.5px; opacity:0.6; margin-top:2px;">Kuryer eshigingizgacha kirib topshiradi</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="doorToDoorToggle" onchange="onDoorToDoorToggle()" />
+            <span class="toggle-switch-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <label class="addr-field-label">Tarif</label>
+      <div id="svcTariffList"></div>
+
+      <div class="svc-price-box">
+        <span>Taxminiy narx</span>
+        <span class="mono" id="svcEstimatedPrice">—</span>
+      </div>
+      <div id="svcDemandNote" style="display:none; margin-top:8px; font-size:12px; color:#B0402A; background:rgba(176,64,42,0.08); border-radius:10px; padding:8px 12px;"></div>
+
+      <button class="save-address-btn" onclick="submitServiceRequest()">Chaqirish</button>
+      <div id="svcFormStatus" style="text-align:center; font-size:12.5px; margin-top:10px; color:rgba(43,36,32,0.5);"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Xizmat so'rovini kuzatish -->
+<div class="track-overlay" id="serviceTrackOverlay">
+  <div class="track-header">
+    <h2 id="svcTrackTitle">So'rovingiz</h2>
+    <button class="close-btn" style="position:static; background:var(--line); color:var(--charcoal);" onclick="closeServiceTracking()">✕</button>
+  </div>
+  <div class="track-body">
+    <div id="svcMap" style="height:200px; border-radius:16px; margin-bottom:16px;"></div>
+    <div class="track-eta">
+      <div>
+        <div style="font-size:12px; opacity:0.75;">Holat</div>
+        <div class="num" id="svcStatusText" style="font-size:20px;">Qidirilmoqda...</div>
+      </div>
+      <div style="font-size:34px;" id="svcStatusIcon">🔍</div>
+    </div>
+  </div>
+</div>
+
+<!-- Shaharlararo: qidirish va band qilish -->
+<div class="sheet-overlay" id="intercityOverlay">
+  <div class="sheet" style="max-height:92vh;">
+    <div class="sheet-hero" style="height:auto; padding:18px 20px;">
+      <button class="close-btn" onclick="closeIntercityOverlay()">✕</button>
+      <h2 style="font-size:19px;">Shaharlararo safarlar</h2>
+    </div>
+    <div style="padding:16px 20px 24px;">
+
+      <div id="intercitySearchPane">
+        <label class="addr-field-label">Qayerdan</label>
+        <input type="text" id="icFromRegion" class="addr-field-input" placeholder="Masalan: Toshkent" />
+
+        <label class="addr-field-label" style="margin-top:14px;">Qayerga</label>
+        <input type="text" id="icToRegion" class="addr-field-input" placeholder="Masalan: Samarqand" />
+
+        <label class="addr-field-label" style="margin-top:14px;">Sana</label>
+        <input type="date" id="icDate" class="addr-field-input" />
+
+        <button class="save-address-btn" onclick="searchIntercityTrips()">Qidirish</button>
+        <div id="intercitySearchStatus" style="text-align:center; font-size:12.5px; margin-top:10px; color:rgba(43,36,32,0.5);"></div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:18px 0 8px;">
+          <span class="addr-field-label" style="margin:0;">Natijalar</span>
+          <span onclick="openMyIntercityBookings()" style="font-size:12.5px; text-decoration:underline; cursor:pointer; color:var(--paprika);">Mening bandlovlarim</span>
+        </div>
+        <div id="intercityResultsList"></div>
+      </div>
+
+      <div id="intercityBookPane" style="display:none;">
+        <button onclick="backToIntercitySearch()" style="background:none; border:none; padding:0; margin-bottom:14px; font-size:13px; text-decoration:underline; cursor:pointer; color:var(--paprika);">‹ Orqaga</button>
+        <div id="intercityTripSummary" style="background:var(--cream); border-radius:14px; padding:14px; margin-bottom:16px;"></div>
+
+        <label class="addr-field-label">Nechta o'rindiq</label>
+        <input type="number" id="icSeatsToBook" class="addr-field-input" min="1" max="8" value="1" />
+
+        <label class="addr-field-label" style="margin-top:14px;">Sizni qayerdan olib ketish kerak? (manzil/vaqt)</label>
+        <input type="text" id="icPickupNote" class="addr-field-input" placeholder="Masalan: Yunusobod, soat 08:00 da" />
+
+        <div class="svc-price-box">
+          <span>Jami narx</span>
+          <span class="mono" id="icTotalPrice">—</span>
+        </div>
+
+        <button class="save-address-btn" onclick="confirmIntercityBooking()">O'rindiqni band qilish</button>
+        <div id="intercityBookStatus" style="text-align:center; font-size:12.5px; margin-top:10px; color:rgba(43,36,32,0.5);"></div>
+      </div>
+
+      <div id="intercityMyBookingsPane" style="display:none;">
+        <button onclick="backToIntercitySearch()" style="background:none; border:none; padding:0; margin-bottom:14px; font-size:13px; text-decoration:underline; cursor:pointer; color:var(--paprika);">‹ Orqaga</button>
+        <div id="myIntercityBookingsList"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Menyu modal -->
+<div class="sheet-overlay" id="sheetOverlay">
+  <div class="sheet">
+    <div class="sheet-hero" id="sheetHero">
+      <button class="close-btn" onclick="closeSheet()">✕</button>
+      <h2 id="sheetTitle"></h2>
+    </div>
+    <div id="sheetItems"></div>
+  </div>
+</div>
+
+<!-- Manzillar modali -->
+<div class="sheet-overlay" id="addressOverlay">
+  <div class="sheet" style="max-height:92vh;">
+    <div class="sheet-hero" style="height:auto; padding:18px 20px;">
+      <button class="close-btn" onclick="closeAddressManager()">✕</button>
+      <h2 style="font-size:19px;">Yetkazish manzili</h2>
+    </div>
+    <div style="padding:16px 20px 0;">
+      <div id="addressList"></div>
+      <button class="add-address-btn" onclick="openAddressForm()">+ Yangi manzil qo'shish</button>
+    </div>
+  </div>
+</div>
+
+<!-- Yangi manzil qo'shish formasi -->
+<div class="sheet-overlay" id="addressFormOverlay">
+  <div class="sheet">
+    <div class="sheet-hero" style="height:auto; padding:18px 20px;">
+      <button class="close-btn" onclick="closeAddressForm()">✕</button>
+      <h2 style="font-size:19px;">Yangi manzil</h2>
+    </div>
+    <div style="padding:16px 20px 24px;">
+      <label class="addr-field-label">Manzil nomi</label>
+      <input type="text" id="addrTitle" class="addr-field-input" placeholder="Masalan: Uy, Ish" />
+
+      <label class="addr-field-label">To'liq manzil</label>
+      <input type="text" id="addrText" class="addr-field-input" placeholder="Ko'cha, uy raqami, kvartira" />
+
+      <button class="locate-btn" onclick="detectCurrentLocation()">📍 Joriy joylashuvimni aniqlash</button>
+      <div id="addrLocationStatus" style="font-size:12px; color:rgba(43,36,32,0.5); margin-top:8px;"></div>
+
+      <div id="addrMapPreview" style="height:160px; border-radius:14px; margin-top:14px; display:none;"></div>
+
+      <button class="save-address-btn" onclick="saveAddress()">Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<!-- Savat paneli -->
+<div class="cart-bar" id="cartBar" onclick="checkout()">
+  <div><div class="count" id="cartCount">0 ta mahsulot</div><div class="total mono" id="cartTotal">0 so'm</div></div>
+  <div style="font-weight:600;">Buyurtma berish →</div>
+</div>
+
+<!-- Buyurtmani kuzatish -->
+<div class="track-overlay" id="trackOverlay">
+  <div class="track-header">
+    <h2>Buyurtmangiz yo'lda</h2>
+    <button class="close-btn" style="position:static; background:var(--line); color:var(--charcoal);" onclick="closeTracking()">✕</button>
+  </div>
+  <div class="track-body">
+    <div id="clientMap"></div>
+    <div class="live-status" id="liveStatus">📦 Buyurtma qabul qilindi</div>
+    <div class="track-eta">
+      <div>
+        <div style="font-size:12px; opacity:0.75;">Taxminiy yetib kelish</div>
+        <div class="num" id="etaNum">28 daqiqa</div>
+      </div>
+      <div style="font-size:34px;">🛵</div>
+    </div>
+    <div class="journey">
+      <div class="journey-line"></div>
+      <div class="journey-fill" id="journeyFill" style="height:0%;"></div>
+      <div class="journey-step done" data-step="0">
+        <div class="journey-dot">✓</div>
+        <div class="journey-title">Buyurtma qabul qilindi</div>
+        <div class="journey-sub">Restoran buyurtmangizni tasdiqladi</div>
+      </div>
+      <div class="journey-step" data-step="1">
+        <div class="journey-dot">2</div>
+        <div class="journey-title">Tayyorlanmoqda</div>
+        <div class="journey-sub">Oshpazlar taomingizni tayyorlamoqda</div>
+      </div>
+      <div class="journey-step" data-step="2">
+        <div class="journey-dot">3</div>
+        <div class="journey-title">Kuryer yo'lda</div>
+        <div class="journey-sub">Aziz sizga tomon kelmoqda</div>
+      </div>
+      <div class="journey-step" data-step="3">
+        <div class="journey-dot">4</div>
+        <div class="journey-title">Yetkazildi</div>
+        <div class="journey-sub">Yoqimli ishtaha!</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer onload="renderGoogleButton()"></script>
+<script>
+// ================= BACKEND ULANISH SOZLAMALARI =================
+const API_BASE = 'https://SIZNING-SERVER-MANZILINGIZ.onrender.com/api/v1'; // ← backend manzilingizni shu yerga qo'ying
+// Google Cloud Console'dan olingan Web Client ID (backenddagi GOOGLE_CLIENT_ID bilan bir xil bo'lishi shart)
+const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+// @BotFather'da yaratilgan bot username (backenddagi TELEGRAM_BOT_USERNAME bilan bir xil bo'lishi shart, /setdomain shu sayt domeniga sozlangan bo'lishi kerak)
+const TELEGRAM_BOT_USERNAME = 'YOUR_BOT_USERNAME';
+const AUTH_TOKEN = localStorage.getItem('dostavka_token') || null;
+let socket = null;
+let currentOrderId = null;
+
+async function apiFetch(path, options = {}) {
+  let res;
+  try {
+    res = await fetch(API_BASE + path, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(AUTH_TOKEN ? { Authorization: 'Bearer ' + AUTH_TOKEN } : {}),
+        ...(options.headers || {}),
+      },
+    });
+  } catch (networkErr) {
+    throw new Error('Serverga ulanib bo\'lmadi. Backend hozircha ishlamayotgan yoki "uyg\'onmoqda" bo\'lishi mumkin — 30 soniyadan keyin qayta urinib ko\'ring.');
+  }
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || ('API xatosi: ' + res.status));
+  }
+  return res.json();
+}
+
+function connectSocket() {
+  if (!AUTH_TOKEN) return;
+  socket = io(API_BASE.replace('/api/v1', ''), { auth: { token: AUTH_TOKEN } });
+  socket.on('connect', () => console.log('[Socket] ulandi'));
+  socket.on('connect_error', (err) => console.warn('[Socket] ulanmadi:', err.message));
+  socket.on('service:status', (data) => applyServiceStatus(data.status));
+  socket.on('service:none-available', () => {
+    document.getElementById('svcStatusText').textContent = 'Hozircha bo\'sh ijrochi yo\'q';
+    document.getElementById('svcStatusIcon').textContent = '⏳';
+  });
+}
+
+// Restoranlar ro'yxatini backend'dan olish
+let restaurantsLoadError = null;
+async function loadRestaurantsFromBackend() {
+  const region = 'Toshkent', district = 'Chilonzor';
+  const data = await apiFetch(`/client/partners?region=${region}&district=${district}`);
+  return (data || []).map(p => ({
+    id: p.id, name: p.business_name, emoji: '🍽️', category: p.business_type || 'Boshqa',
+    rating: p.rating, time: '25-35', tags: '', menu: []
+  }));
+}
+
+async function loadMenuFromBackend(restaurantId) {
+  const items = await apiFetch(`/client/partners/${restaurantId}/menu`);
+  return items.map(i => ({ name: i.name, desc: i.description || '', price: Number(i.price) }));
+}
+
+async function submitOrderToBackend(partnerId, items, addressId) {
+  const payload = {
+    partner_id: partnerId,
+    delivery_address_id: addressId,
+    items: items.map(i => ({ menu_item_id: i.menu_item_id, quantity: i.qty })),
+    payment_method: 'cash',
+  };
+  const result = await apiFetch('/client/orders', { method: 'POST', body: JSON.stringify(payload) });
+  return result.orderId;
+}
+
+const CATEGORIES = ['Hammasi'];
+const RESTAURANTS = [];
+const SKLAD_PARTNERS = [];
+
+let cart = {}; // { "restaurantId::itemName": {name, price, qty} }
+let activeCategory = 'Hammasi';
+
+function renderChips(){
+  const el = document.getElementById('chips');
+  el.innerHTML = CATEGORIES.map(c =>
+    `<div class="chip ${c===activeCategory?'active':''}" onclick="filterCategory('${c}')">${c}</div>`
+  ).join('');
+}
+function filterCategory(c){ activeCategory = c; renderChips(); renderRestaurants(); }
+
+function renderRestaurants(){
+  const grid = document.getElementById('restaurantGrid');
+  if (RESTAURANTS.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:30px 16px; opacity:0.6; font-size:13.5px;">
+      ${restaurantsLoadError ? ('Yuklanmadi: ' + restaurantsLoadError) : 'Hozircha bu hududda restoranlar yo\'q'}
+    </div>`;
+    return;
+  }
+  const list = activeCategory==='Hammasi' ? RESTAURANTS : RESTAURANTS.filter(r=>r.category===activeCategory);
+  grid.innerHTML = list.map(r => `
+    <div class="r-card" onclick="openSheet(${r.id}, 'restaurant')">
+      <div class="r-photo"><div class="emoji">${r.emoji}</div></div>
+      <div class="r-info">
+        <h3 class="r-name">${r.name}</h3>
+        <div class="r-meta"><span class="r-rating">★ ${r.rating}</span><span>·</span><span>${r.time} daqiqa</span></div>
+        <div class="r-tags">${r.tags}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function loadHomeData(){
+  restaurantsLoadError = null;
+  try{
+    const list = await loadRestaurantsFromBackend();
+    RESTAURANTS.length = 0;
+    RESTAURANTS.push(...list);
+  } catch(e){
+    restaurantsLoadError = e.message;
+  }
+  renderRestaurants();
+}
+
+let skladLoadError = null;
+function renderSklad(){
+  const grid = document.getElementById('skladGrid');
+  if (SKLAD_PARTNERS.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:30px 16px; opacity:0.6; font-size:13.5px;">
+      ${skladLoadError ? ('Yuklanmadi: ' + skladLoadError) : 'Hozircha bu hududda sklad/do\'konlar yo\'q'}
+    </div>`;
+    return;
+  }
+  grid.innerHTML = SKLAD_PARTNERS.map(r => `
+    <div class="r-card" onclick="openSheet(${r.id}, 'sklad')">
+      <div class="r-photo"><div class="emoji">${r.emoji}</div></div>
+      <div class="r-info">
+        <h3 class="r-name">${r.name}</h3>
+        <div class="r-meta"><span class="r-rating">★ ${r.rating}</span><span>·</span><span>${r.time} daqiqa</span></div>
+        <div class="r-tags">Naqd to'lov</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function loadSkladData(){
+  skladLoadError = null;
+  try{
+    const region = 'Toshkent', district = 'Chilonzor';
+    const data = await apiFetch(`/client/partners?region=${region}&district=${district}&business_type=sklad`);
+    SKLAD_PARTNERS.length = 0;
+    SKLAD_PARTNERS.push(...(data || []).map(p => ({
+      id: p.id, name: p.business_name, emoji: '🏬', rating: p.rating, time: '30-50', menu: []
+    })));
+  } catch(e){
+    skladLoadError = e.message;
+  }
+  renderSklad();
+}
+
+let currentSheetSource = 'restaurant';
+
+async function openSheet(id, source){
+  currentSheetSource = source || 'restaurant';
+  const list = currentSheetSource === 'sklad' ? SKLAD_PARTNERS : RESTAURANTS;
+  const r = list.find(x=>x.id===id);
+  if(!r) return;
+  document.getElementById('sheetTitle').textContent = r.name;
+
+  if (r.menu.length === 0) {
+    try{ r.menu = await loadMenuFromBackend(id); }
+    catch(e){
+      document.getElementById('sheetItems').innerHTML = `<div style="text-align:center; padding:24px 10px; opacity:0.6; font-size:13px;">Menyu yuklanmadi: ${e.message}</div>`;
+      document.getElementById('sheetOverlay').classList.add('open');
+      return;
+    }
+  }
+
+  document.getElementById('sheetItems').innerHTML = r.menu.map((item,idx) => {
+    const key = id+'::'+item.name;
+    const inCart = !!cart[key];
+    return `
+    <div class="menu-item">
+      <div>
+        <div class="menu-item-name">${item.name}</div>
+        <div class="menu-item-desc">${item.desc}</div>
+        <div class="menu-item-price mono">${item.price.toLocaleString()} so'm</div>
+      </div>
+      <button class="add-btn ${inCart?'added':''}" onclick="toggleItem('${key}','${item.name.replace(/'/g,"\\'")}',${item.price},${item.id ?? 'null'})">${inCart?'✓':'+'}</button>
+    </div>`;
+  }).join('');
+  document.getElementById('sheetOverlay').classList.add('open');
+}
+function closeSheet(){ document.getElementById('sheetOverlay').classList.remove('open'); }
+
+function toggleItem(key, name, price, menuItemId){
+  if(cart[key]){ delete cart[key]; }
+  else{ cart[key] = {name, price, qty:1, menu_item_id: menuItemId, source: currentSheetSource}; }
+  updateCartBar();
+  // Modal ichidagi tugmani yangilash
+  const overlay = document.getElementById('sheetOverlay');
+  if(overlay.classList.contains('open')){
+    const currentTitle = document.getElementById('sheetTitle').textContent;
+    const list = currentSheetSource === 'sklad' ? SKLAD_PARTNERS : RESTAURANTS;
+    const r = list.find(x=>x.name===currentTitle);
+    if(r) openSheet(r.id, currentSheetSource);
+  }
+}
+
+function updateCartBar(){
+  const items = Object.values(cart);
+  const bar = document.getElementById('cartBar');
+  if(items.length===0){ bar.classList.remove('show'); return; }
+  bar.classList.add('show');
+  const total = items.reduce((s,i)=>s+i.price*i.qty,0);
+  const isCod = items.some(i => i.source === 'sklad');
+  document.getElementById('cartCount').textContent = items.length + ' ta mahsulot' + (isCod ? ' · naqd to\'lov' : '');
+  document.getElementById('cartTotal').textContent = total.toLocaleString() + " so'm";
+}
+
+// ============ BUYURTMA BERISH VA KUZATISH (signature: journey timeline) ============
+let trackTimer = null;
+
+async function checkout(){
+  const selectedAddr = savedAddresses.find(a => a.id === selectedAddressId);
+  if(!selectedAddr){
+    closeSheet();
+    alert('Avval yetkazish manzilini qo\'shing');
+    openAddressManager();
+    return;
+  }
+  if(!AUTH_TOKEN){
+    closeSheet();
+    alert('Buyurtma berish uchun avval tizimga kiring');
+    return;
+  }
+
+  closeSheet();
+  const items = Object.values(cart);
+  // partnerId'ni cart key'laridan olamiz (key format: "restaurantId::itemName")
+  const firstKey = Object.keys(cart)[0];
+  const partnerId = firstKey ? firstKey.split('::')[0] : null;
+  const dropoff = selectedAddr.lat ? { lat: selectedAddr.lat, lng: selectedAddr.lng } : null;
+
+  if (!partnerId) return;
+  try {
+    const result = await submitOrderToBackend(partnerId, items, selectedAddr.id);
+    currentOrderId = result;
+    cart = {};
+    updateCartBar();
+    showTrackingMap(null, dropoff);
+    if (socket) {
+      socket.emit('order:subscribe', currentOrderId);
+      listenToRealOrderUpdates();
+    }
+  } catch (err) {
+    alert('Buyurtma yuborilmadi: ' + err.message);
+  }
+}
+
+// Kuzatuv oynasini ochadi va xaritani konteyner ko'rinadigan bo'lgandan KEYIN chizadi
+// (Leaflet konteyner hali 0 o'lchamda bo'lganda ishga tushsa, xarita bo'sh/kulrang chiqadi)
+function showTrackingMap(pickup, dropoff){
+  document.getElementById('trackOverlay').classList.add('open');
+  setTimeout(() => initClientMap(pickup, dropoff), 60);
+}
+
+// ================= XARITA (Leaflet) =================
+let clientMap = null, pickupMarker = null, dropoffMarker = null, courierLiveMarker = null;
+const DEMO_TASHKENT = { lat: 41.2995, lng: 69.2401 };
+
+function pinIcon(className, emoji){
+  return L.divIcon({ className:'', html:`<div class="map-pin-icon ${className}"><span>${emoji}</span></div>`, iconSize:[30,30], iconAnchor:[15,30] });
+}
+function courierIcon(){
+  return L.divIcon({ className:'', html:`<div class="map-pin-courier">🛵</div>`, iconSize:[26,26], iconAnchor:[13,13] });
+}
+
+function initClientMap(pickup, dropoff){
+  const p = pickup && pickup.lat ? pickup : DEMO_TASHKENT;
+  const d = dropoff && dropoff.lat ? dropoff : { lat: DEMO_TASHKENT.lat + 0.01, lng: DEMO_TASHKENT.lng + 0.013 };
+
+  if(clientMap){ clientMap.remove(); clientMap = null; courierLiveMarker = null; }
+  clientMap = L.map('clientMap', { zoomControl:false, attributionControl:false }).setView([p.lat,p.lng], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19 }).addTo(clientMap);
+
+  pickupMarker = L.marker([p.lat,p.lng], { icon: pinIcon('map-pin-pickup','🍽️') }).addTo(clientMap);
+  dropoffMarker = L.marker([d.lat,d.lng], { icon: pinIcon('map-pin-dropoff','🏠') }).addTo(clientMap);
+  clientMap.fitBounds([[p.lat,p.lng],[d.lat,d.lng]], { padding:[30,30] });
+  clientMap.invalidateSize(); // konteyner endigina ko'rinadigan bo'lgani uchun o'lchamni qayta hisoblatamiz
+}
+
+function updateCourierMapPosition(lat, lng){
+  if(!clientMap) return;
+  if(!courierLiveMarker){
+    courierLiveMarker = L.marker([lat,lng], { icon: courierIcon() }).addTo(clientMap);
+  } else {
+    courierLiveMarker.setLatLng([lat,lng]);
+  }
+}
+
+function listenToRealOrderUpdates(){
+  const stepIndex = { accepted_by_partner: 0, preparing: 1, courier_assigned: 2, picked_up: 2, on_the_way: 2, delivered: 3 };
+  socket.on('order:status', ({ status }) => {
+    const idx = stepIndex[status];
+    if (idx === undefined) return;
+    applyStageUI(idx);
+  });
+  socket.on('courier:location', ({ latitude, longitude }) => {
+    updateCourierMapPosition(latitude, longitude);
+  });
+}
+
+function applyStageUI(current){
+  const steps = document.querySelectorAll('.journey-step');
+  const fill = document.getElementById('journeyFill');
+  const etaEl = document.getElementById('etaNum');
+  const etas = ['28 daqiqa','19 daqiqa','9 daqiqa',"Yetkazildi 🎉"];
+  steps.forEach((s,i)=>{
+    s.classList.toggle('done', i < current);
+    s.classList.toggle('active', i === current);
+    if(i < current) s.querySelector('.journey-dot').textContent = '✓';
+  });
+  fill.style.height = (current/(steps.length-1)*100) + '%';
+  etaEl.textContent = etas[current];
+}
+
+function closeTracking(){
+  document.getElementById('trackOverlay').classList.remove('open');
+  clearInterval(trackTimer);
+  if (socket && currentOrderId) socket.off('order:status');
+}
+async function init() {
+  renderChips();
+  connectSocket();
+  loadSavedAddresses();
+  loadRecentOrdersPreview();
+}
+
+// ================= TELEFON + PAROL ORQALI KIRISH / RO'YXATDAN O'TISH =================
+let authMode = 'login'; // 'login' | 'register'
+
+function toggleAuthMode(){
+  authMode = authMode === 'login' ? 'register' : 'login';
+  document.getElementById('authRegisterFields').style.display = authMode === 'register' ? 'block' : 'none';
+  document.getElementById('authTitle').textContent = authMode === 'register' ? 'Ro\'yxatdan o\'tish' : 'ProGo\'ga xush kelibsiz';
+  document.getElementById('authSubmitBtn').textContent = authMode === 'register' ? 'Ro\'yxatdan o\'tish' : 'Kirish';
+  document.getElementById('authSwitchLink').textContent = authMode === 'register'
+    ? 'Hisobingiz bormi? Kirish' : 'Hisobingiz yo\'qmi? Ro\'yxatdan o\'tish';
+  document.getElementById('loginStatus').textContent = '';
+}
+
+async function submitAuth(){
+  const phone = document.getElementById('authPhone').value.trim();
+  const password = document.getElementById('authPassword').value;
+  const fullName = document.getElementById('authFullName').value.trim();
+  const statusEl = document.getElementById('loginStatus');
+  const btn = document.getElementById('authSubmitBtn');
+
+  if(!phone || !password){ statusEl.textContent = 'Telefon raqam va parolni kiriting'; return; }
+  if(authMode === 'register' && !fullName){ statusEl.textContent = 'Ismingizni kiriting'; return; }
+
+  btn.disabled = true;
+  statusEl.textContent = 'Yuborilmoqda...';
+
+  try{
+    const path = authMode === 'register' ? '/auth/register' : '/auth/login';
+    const body = authMode === 'register'
+      ? { phone_number: phone, password, full_name: fullName }
+      : { phone_number: phone, password, role: 'user' };
+
+    const result = await apiFetch(path, { method: 'POST', body: JSON.stringify(body) });
+    localStorage.setItem('dostavka_token', result.token);
+    statusEl.textContent = 'Muvaffaqiyatli! Yuklanmoqda...';
+    setTimeout(() => location.reload(), 500);
+  } catch(e){
+    statusEl.textContent = 'Xato: ' + e.message;
+    btn.disabled = false;
+  }
+}
+
+// ================= GOOGLE / TELEGRAM ORQALI KIRISH =================
+async function finishOauthLogin(path, body, statusEl){
+  try{
+    statusEl.textContent = 'Tekshirilmoqda...';
+    const result = await apiFetch(path, { method: 'POST', body: JSON.stringify(body) });
+    localStorage.setItem('dostavka_token', result.token);
+    statusEl.textContent = 'Muvaffaqiyatli! Yuklanmoqda...';
+    setTimeout(() => location.reload(), 500);
+  } catch(e){
+    statusEl.textContent = 'Xato: ' + e.message;
+  }
+}
+
+function handleGoogleCredential(response){
+  finishOauthLogin('/auth/google', { role: 'user', id_token: response.credential }, document.getElementById('loginStatus'));
+}
+
+function renderGoogleButton(){
+  if (GOOGLE_CLIENT_ID.startsWith('YOUR_')) return; // sozlanmagan — tugma ko'rsatilmaydi
+  if (!window.google || !window.google.accounts) return;
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential });
+  google.accounts.id.renderButton(document.getElementById('googleLoginBtn'), { theme: 'filled_black', size: 'large', width: 280, text: 'continue_with' });
+}
+
+function handleTelegramAuth(user){
+  finishOauthLogin('/auth/telegram', { role: 'user', ...user }, document.getElementById('loginStatus'));
+}
+
+function renderTelegramButton(){
+  if (TELEGRAM_BOT_USERNAME.startsWith('YOUR_')) return; // sozlanmagan — tugma ko'rsatilmaydi
+  const container = document.getElementById('telegramLoginBtn');
+  container.innerHTML = '';
+  const script = document.createElement('script');
+  script.src = 'https://telegram.org/js/telegram-widget.js?22';
+  script.setAttribute('data-telegram-login', TELEGRAM_BOT_USERNAME);
+  script.setAttribute('data-size', 'large');
+  script.setAttribute('data-radius', '12');
+  script.setAttribute('data-onauth', 'handleTelegramAuth(user)');
+  script.setAttribute('data-request-access', 'write');
+  container.appendChild(script);
+}
+
+// Sahifa ochilganda: token yo'q bo'lsa har doim kirish ekranini ko'rsatamiz
+// (backend hozircha javob bermasa ham — bu holda "Server manzili" orqali to'g'ri manzilni kiritish kerakligini bildiramiz).
+(function checkLoginRequired(){
+  if(!AUTH_TOKEN){
+    document.getElementById('authRegisterFields').style.display = 'none'; // standart holat: Kirish
+    document.getElementById('loginOverlay').style.display = 'flex';
+    renderTelegramButton();
+  }
+})();
+
+// ================= YETKAZISH MANZILLARI =================
+let savedAddresses = [];
+let selectedAddressId = null;
+let pendingAddrCoords = null;
+
+function mapBackendAddress(row){
+  return { id: row.id, title: row.title || 'Manzil', text: row.address_text, lat: row.latitude, lng: row.longitude };
+}
+
+// Kesh-birinchi (cache-first) strategiya: avval localStorage'dagi keshdan DARHOL ko'rsatamiz
+// (ilova sekinlashmasin), so'ng fonda backend bilan sinxronlaymiz va kesh/UI'ni yangilaymiz.
+function loadSavedAddresses(){
+  try{
+    savedAddresses = JSON.parse(localStorage.getItem('dostavka_addresses') || '[]');
+  } catch(e){ savedAddresses = []; }
+  selectedAddressId = localStorage.getItem('dostavka_selected_address') || (savedAddresses[0]?.id ?? null);
+  updateLocationHeader();
+
+  if(AUTH_TOKEN) syncAddressesFromBackend();
+}
+
+async function syncAddressesFromBackend(){
+  try{
+    const rows = await apiFetch('/client/addresses');
+    savedAddresses = rows.map(mapBackendAddress);
+    localStorage.setItem('dostavka_addresses', JSON.stringify(savedAddresses));
+    if(!savedAddresses.find(a => a.id === selectedAddressId)){
+      selectedAddressId = savedAddresses[0]?.id ?? null;
+      if(selectedAddressId) localStorage.setItem('dostavka_selected_address', selectedAddressId);
+    }
+    updateLocationHeader();
+    renderAddressList();
+  } catch(e){
+    console.warn('[API] Manzillar backend bilan sinxronlanmadi, kesh bilan davom etilmoqda:', e.message);
+  }
+}
+
+function updateLocationHeader(){
+  const addr = savedAddresses.find(a => a.id === selectedAddressId);
+  document.getElementById('locationText').textContent = addr
+    ? `📍 ${addr.title}: ${addr.text} ›`
+    : '📍 Manzil tanlanmagan — bosing ›';
+}
+
+function openAddressManager(){
+  renderAddressList();
+  document.getElementById('addressOverlay').classList.add('open');
+}
+function closeAddressManager(){
+  document.getElementById('addressOverlay').classList.remove('open');
+}
+
+function renderAddressList(){
+  const list = document.getElementById('addressList');
+  if(savedAddresses.length === 0){
+    list.innerHTML = '<div style="text-align:center; padding:20px; color:rgba(43,36,32,0.45); font-size:13px;">Hali manzil qo\'shilmagan</div>';
+    return;
+  }
+  list.innerHTML = savedAddresses.map(a => `
+    <div class="address-card ${a.id===selectedAddressId?'selected':''}">
+      <div onclick="selectAddress('${a.id}')" style="flex:1; cursor:pointer;">
+        <div class="address-card-title">${a.title}</div>
+        <div class="address-card-text">${a.text}</div>
+      </div>
+      ${a.id===selectedAddressId ? '<div class="address-card-check">✓</div>' : ''}
+      <div onclick="event.stopPropagation(); deleteAddress('${a.id}')" style="padding:6px 8px; opacity:0.4; cursor:pointer; font-size:15px;">✕</div>
+    </div>
+  `).join('');
+}
+
+async function deleteAddress(id){
+  if(!confirm('Bu manzilni o\'chirmoqchimisiz?')) return;
+  savedAddresses = savedAddresses.filter(a => a.id !== id);
+  localStorage.setItem('dostavka_addresses', JSON.stringify(savedAddresses));
+  if(selectedAddressId === id){
+    selectedAddressId = savedAddresses[0]?.id ?? null;
+    localStorage.setItem('dostavka_selected_address', selectedAddressId || '');
+    updateLocationHeader();
+  }
+  renderAddressList();
+  if(AUTH_TOKEN){
+    try{ await apiFetch(`/client/addresses/${id}`, { method: 'DELETE' }); }
+    catch(e){ console.warn('[API] Manzil backend\'dan o\'chirilmadi:', e.message); }
+  }
+}
+
+function selectAddress(id){
+  selectedAddressId = id;
+  localStorage.setItem('dostavka_selected_address', id);
+  updateLocationHeader();
+  renderAddressList();
+  closeAddressManager();
+}
+
+function openAddressForm(){
+  pendingAddrCoords = null;
+  document.getElementById('addrTitle').value = '';
+  document.getElementById('addrText').value = '';
+  document.getElementById('addrLocationStatus').textContent = '';
+  document.getElementById('addrMapPreview').style.display = 'none';
+  document.getElementById('addressFormOverlay').classList.add('open');
+}
+function closeAddressForm(){
+  document.getElementById('addressFormOverlay').classList.remove('open');
+}
+
+function detectCurrentLocation(){
+  const statusEl = document.getElementById('addrLocationStatus');
+  if(!navigator.geolocation){
+    statusEl.textContent = 'Bu qurilmada GPS mavjud emas.';
+    return;
+  }
+  statusEl.textContent = 'Joylashuv aniqlanmoqda...';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      pendingAddrCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      statusEl.textContent = `Aniqlandi: ${pendingAddrCoords.lat.toFixed(5)}, ${pendingAddrCoords.lng.toFixed(5)}`;
+      showAddrMapPreview(pendingAddrCoords);
+    },
+    (err) => {
+      statusEl.textContent = 'Joylashuvni aniqlab bo\'lmadi — ruxsat berilganini tekshiring.';
+      console.warn('[Geo]', err.message);
+    }
+  );
+}
+
+let addrPreviewMap = null;
+function showAddrMapPreview(coords){
+  const box = document.getElementById('addrMapPreview');
+  box.style.display = 'block';
+  setTimeout(() => { // konteyner ko'rinadigan bo'lgandan keyin xaritani chizamiz (Leaflet o'lcham xatosi oldini olish uchun)
+    if(addrPreviewMap){ addrPreviewMap.remove(); addrPreviewMap = null; }
+    addrPreviewMap = L.map('addrMapPreview', { zoomControl:false, attributionControl:false }).setView([coords.lat, coords.lng], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19 }).addTo(addrPreviewMap);
+    L.marker([coords.lat, coords.lng], { icon: pinIcon('map-pin-dropoff','🏠') }).addTo(addrPreviewMap);
+    addrPreviewMap.invalidateSize();
+  }, 50);
+}
+
+async function saveAddress(){
+  const title = document.getElementById('addrTitle').value.trim();
+  const text = document.getElementById('addrText').value.trim();
+
+  if(!title || !text){
+    alert('Manzil nomi va to\'liq manzilni kiriting');
+    return;
+  }
+
+  const newAddress = {
+    id: 'addr_' + Date.now(),
+    title, text,
+    lat: pendingAddrCoords?.lat ?? null,
+    lng: pendingAddrCoords?.lng ?? null,
+  };
+
+  if(AUTH_TOKEN){
+    try{
+      const result = await apiFetch('/client/addresses', {
+        method: 'POST',
+        body: JSON.stringify({ title, address_text: text, latitude: newAddress.lat, longitude: newAddress.lng }),
+      });
+      newAddress.id = result.id || newAddress.id;
+    } catch(e){
+      console.warn('[API] Manzil backend\'ga saqlanmadi, faqat lokal saqlanadi:', e.message);
+    }
+  }
+
+  savedAddresses.push(newAddress);
+  localStorage.setItem('dostavka_addresses', JSON.stringify(savedAddresses));
+  selectAddress(newAddress.id);
+  closeAddressForm();
+}
+
+// ================= PASTKI NAVIGATSIYA =================
+function switchTab(tab){
+  document.getElementById('navHomeBtn').classList.toggle('active', tab==='home');
+  document.getElementById('navOrdersBtn').classList.toggle('active', tab==='orders');
+  document.getElementById('navProfileBtn').classList.toggle('active', tab==='profile');
+
+  document.getElementById('homeView').style.display = tab==='home' ? 'block' : 'none';
+  document.getElementById('ordersHistoryView').style.display = tab==='orders' ? 'block' : 'none';
+  document.getElementById('profileView').style.display = tab==='profile' ? 'block' : 'none';
+
+  if(tab==='orders') loadOrderHistory();
+  if(tab==='profile') loadProfile();
+}
+
+// ================= PROFIL =================
+async function loadProfile(){
+  const addr = savedAddresses.find(a => a.id === selectedAddressId);
+  if(AUTH_TOKEN){
+    try{
+      const me = await apiFetch('/client/me');
+      document.getElementById('profileFullName').textContent = me.full_name || 'Ism kiritilmagan';
+      document.getElementById('profilePhone').textContent = me.phone_number || '';
+      return;
+    } catch(e){ console.warn('[API] Profil yuklanmadi:', e.message); }
+  }
+  document.getElementById('profileFullName').textContent = 'Mehmon foydalanuvchi';
+  document.getElementById('profilePhone').textContent = addr ? addr.text : '';
+}
+
+async function openEditNamePrompt(){
+  const name = prompt('Yangi ism va familiyangizni kiriting:');
+  if(!name || !name.trim()) return;
+  if(AUTH_TOKEN){
+    try{
+      await apiFetch('/client/me', { method:'PATCH', body: JSON.stringify({ full_name: name.trim() }) });
+    } catch(e){ alert('Xato: ' + e.message); return; }
+  }
+  loadProfile();
+}
+
+function logoutClient(){
+  if(!confirm('Hisobdan chiqmoqchimisiz?')) return;
+  localStorage.removeItem('dostavka_token');
+  location.reload();
+}
+
+// ================= BUYURTMALARIM (TARIX) — barcha turlar birlashtirilgan =================
+const SERVICE_TYPE_ICONS = { taxi:'🚕', cargo:'📦', door_to_door:'🚪', intercity:'🚖' };
+const SERVICE_TYPE_LABELS = { taxi:'Taksi', cargo:'Dostavka', door_to_door:'Eshikdan eshikgacha', intercity:'Shaharlararo' };
+const SERVICE_STATUS_LABELS_HISTORY = {
+  searching:'Qidirilmoqda', accepted:'Qabul qilindi', courier_assigned:'Kuryer tayinlandi',
+  picked_up:'Olib ketildi', on_the_way:"Yo'lda", delivered:'Yetkazildi', cancelled:'Bekor qilindi',
+  booked:'Band qilingan', completed:'Yakunlandi',
+};
+const FOOD_ORDER_STATUS_LABELS = {
+  created:'Yangi', accepted_by_partner:'Qabul qilindi', preparing:'Tayyorlanmoqda',
+  ready:'Tayyor', courier_assigned:'Kuryer tayinlandi', picked_up:'Olib ketildi',
+  on_the_way:'Yo\'lda', delivered:'Yetkazildi', cancelled:'Bekor qilindi',
+};
+
+// Taom buyurtmalari + xizmat so'rovlari (taksi/yuk/eshikdan) + shaharlararo bandlovlarni
+// bitta umumiy vaqt chizig'iga birlashtiradi (bir nechta joyda qayta ishlatiladi).
+async function fetchCombinedOrders(){
+  if(!AUTH_TOKEN) return [];
+  const [foodOrders, serviceRequests, intercityBookings] = await Promise.all([
+    apiFetch('/client/orders').catch(e => { console.warn('[API] Taom buyurtmalari yuklanmadi:', e.message); return []; }),
+    apiFetch('/client/service-requests').catch(e => { console.warn('[API] Xizmat so\'rovlari yuklanmadi:', e.message); return []; }),
+    apiFetch('/client/intercity-bookings/my').catch(e => { console.warn('[API] Shaharlararo bandlovlar yuklanmadi:', e.message); return []; }),
+  ]);
+
+  return [
+    ...foodOrders.map(o => ({
+      sortDate: o.created_at, icon: '🍽️', title: o.partner_name || 'Restoran',
+      amount: o.total_amount, status: FOOD_ORDER_STATUS_LABELS[o.status] || o.status, date: o.created_at,
+    })),
+    ...serviceRequests.map(sr => ({
+      sortDate: sr.created_at, icon: SERVICE_TYPE_ICONS[sr.service_type] || '🚗',
+      title: SERVICE_TYPE_LABELS[sr.service_type] || sr.service_type,
+      amount: sr.estimated_price, status: SERVICE_STATUS_LABELS_HISTORY[sr.status] || sr.status, date: sr.created_at,
+    })),
+    ...intercityBookings.map(b => ({
+      sortDate: b.created_at, icon: '🚖', title: `Shaharlararo: ${b.from_region} → ${b.to_region}`,
+      amount: b.total_price, status: SERVICE_STATUS_LABELS_HISTORY[b.status] || b.status, date: b.created_at,
+    })),
+  ].sort((a, b) => new Date(b.sortDate) - new Date(a.sortDate));
+}
+
+function renderOrderCards(combined){
+  return combined.map(o => `
+    <div class="history-card">
+      <div class="history-top">
+        <span>${o.icon} ${o.title}</span>
+        <span class="mono">${Number(o.amount || 0).toLocaleString()} so'm</span>
+      </div>
+      <div class="history-sub">${o.status} · ${new Date(o.date).toLocaleDateString('uz-UZ')}</div>
+    </div>
+  `).join('');
+}
+
+async function loadOrderHistory(){
+  const listEl = document.getElementById('ordersHistoryList');
+  if(!AUTH_TOKEN){
+    listEl.innerHTML = '<div style="text-align:center; padding:40px 10px; color:rgba(43,36,32,0.4); font-size:13.5px;">Buyurtmalar tarixini ko\'rish uchun tizimga kiring</div>';
+    return;
+  }
+  const combined = await fetchCombinedOrders();
+  listEl.innerHTML = combined.length === 0
+    ? '<div style="text-align:center; padding:40px 10px; color:rgba(43,36,32,0.4); font-size:13.5px;">Hali buyurtmalar yo\'q</div>'
+    : renderOrderCards(combined);
+}
+
+// Bosh sahifadagi "So'nggi buyurtmalar" — oxirgi 3 tasi, "hammasini ko'rish" havolasi bilan
+async function loadRecentOrdersPreview(){
+  const hintEl = document.getElementById('recentOrdersHint');
+  if(!AUTH_TOKEN) return; // mehmon holatida statik "Hali buyurtma tarixi yo'q" qoladi
+  try{
+    const combined = await fetchCombinedOrders();
+    if(combined.length === 0) return;
+    hintEl.outerHTML = `<div id="recentOrdersHint">${renderOrderCards(combined.slice(0,3))}
+      <div onclick="switchTab('orders')" style="text-align:center; padding:10px; font-size:12.5px; color:var(--paprika); font-weight:600; cursor:pointer;">Hammasini ko'rish ›</div>
+    </div>`;
+  } catch(e){
+    console.warn('[API] So\'nggi buyurtmalar preview yuklanmadi:', e.message);
+  }
+}
+
+// ================= XIZMAT TANLASH (Taksi/Yuk/Eshikdan-eshikgacha) =================
+let selectedHomeService = 'delivery';
+let selectedTariffId = null;
+let svcPickupCoords = null, svcDropoffCoords = null;
+let svcTariffs = [];
+let activeServiceRequestId = null;
+let doorToDoorEnabled = false;
+
+const SERVICE_TITLES = { taxi:'Taksi chaqirish', cargo:'Dostavka (yuk)', door_to_door:'Eshikdan eshikgacha' };
+
+// "Eshikdan eshikgacha" endi alohida xizmat emas — Dostavka (cargo) ichidagi qo'shimcha opsiya.
+// Yoqilganda so'rov service_type='door_to_door' bilan, o'chirilganda 'cargo' bilan yuboriladi.
+function effectiveServiceType(){
+  return (selectedHomeService === 'cargo' && doorToDoorEnabled) ? 'door_to_door' : selectedHomeService;
+}
+
+function selectHomeService(type){
+  selectedHomeService = type;
+  if(type === 'intercity'){ openIntercityOverlay(); return; }
+  openServiceForm(type);
+}
+
+function onDoorToDoorToggle(){
+  doorToDoorEnabled = document.getElementById('doorToDoorToggle').checked;
+  loadTariffsFor(effectiveServiceType());
+}
+
+function openFoodView(){
+  document.getElementById('homeView').style.display = 'none';
+  document.getElementById('skladView').style.display = 'none';
+  document.getElementById('foodView').style.display = 'block';
+  if(RESTAURANTS.length === 0) loadHomeData();
+}
+function closeFoodView(){
+  document.getElementById('foodView').style.display = 'none';
+  document.getElementById('homeView').style.display = 'block';
+  document.getElementById('homeSearchInput').value = '';
+}
+
+function openSkladView(){
+  document.getElementById('homeView').style.display = 'none';
+  document.getElementById('foodView').style.display = 'none';
+  document.getElementById('skladView').style.display = 'block';
+  if(SKLAD_PARTNERS.length === 0) loadSkladData();
+}
+function closeSkladView(){
+  document.getElementById('skladView').style.display = 'none';
+  document.getElementById('homeView').style.display = 'block';
+}
+
+async function openServiceForm(type){
+  document.getElementById('serviceFormTitle').textContent = SERVICE_TITLES[type] || 'Xizmat chaqirish';
+  document.getElementById('svcNotesWrap').style.display = (type === 'cargo') ? 'block' : 'none';
+  document.getElementById('svcPickupText').value = '';
+  document.getElementById('svcDropoffText').value = '';
+  document.getElementById('svcEstimatedPrice').textContent = '—';
+  svcPickupCoords = null; svcDropoffCoords = null; selectedTariffId = null;
+  doorToDoorEnabled = false;
+  document.getElementById('doorToDoorToggle').checked = false;
+
+  // Saqlangan manzillardan birini "qayerga" sifatida taklif qilamiz (bo'lsa)
+  const addr = savedAddresses.find(a => a.id === selectedAddressId);
+  if(addr){ document.getElementById('svcDropoffText').value = addr.text; svcDropoffCoords = addr.lat ? {lat:addr.lat,lng:addr.lng} : null; }
+
+  await loadTariffsFor(type);
+  document.getElementById('serviceFormOverlay').classList.add('open');
+}
+function closeServiceForm(){
+  document.getElementById('serviceFormOverlay').classList.remove('open');
+}
+
+// ================= SHAHARLARARO SAFARLAR =================
+let icSelectedTrip = null;
+
+function openIntercityOverlay(){
+  document.getElementById('intercitySearchPane').style.display = 'block';
+  document.getElementById('intercityBookPane').style.display = 'none';
+  document.getElementById('intercityMyBookingsPane').style.display = 'none';
+  document.getElementById('intercityOverlay').classList.add('open');
+}
+function closeIntercityOverlay(){
+  document.getElementById('intercityOverlay').classList.remove('open');
+}
+function backToIntercitySearch(){
+  document.getElementById('intercitySearchPane').style.display = 'block';
+  document.getElementById('intercityBookPane').style.display = 'none';
+  document.getElementById('intercityMyBookingsPane').style.display = 'none';
+}
+
+async function searchIntercityTrips(){
+  const statusEl = document.getElementById('intercitySearchStatus');
+  const from = document.getElementById('icFromRegion').value.trim();
+  const to = document.getElementById('icToRegion').value.trim();
+  const date = document.getElementById('icDate').value;
+  const listEl = document.getElementById('intercityResultsList');
+
+  statusEl.textContent = 'Qidirilmoqda...';
+  listEl.innerHTML = '';
+  try{
+    const qs = new URLSearchParams();
+    if(from) qs.set('from_region', from);
+    if(to) qs.set('to_region', to);
+    if(date) qs.set('date', date);
+    const trips = await apiFetch(`/client/intercity-trips?${qs.toString()}`);
+    statusEl.textContent = '';
+    if(trips.length === 0){
+      listEl.innerHTML = '<div style="text-align:center; padding:20px 10px; opacity:0.55; font-size:13px;">Hozircha mos safarlar topilmadi</div>';
+      return;
+    }
+    listEl.innerHTML = trips.map(t => `
+      <div style="background:var(--cream); border-radius:14px; padding:14px; margin-bottom:10px; cursor:pointer;" onclick="openIntercityBookPane(${t.id})">
+        <div style="font-weight:600; font-size:14px;">${t.from_region} → ${t.to_region}</div>
+        <div style="opacity:0.65; font-size:12.5px; margin-top:2px;">${new Date(t.departure_time).toLocaleString('uz-UZ')}</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:13px;">
+          <span>💺 ${t.available_seats} bo'sh o'rindiq · ★ ${t.courier_rating ? Number(t.courier_rating).toFixed(1) : '—'}</span>
+          <span class="mono" style="font-weight:600;">${Number(t.price_per_seat).toLocaleString()} so'm</span>
+        </div>
+      </div>
+    `).join('');
+    window._icTripsCache = trips;
+  } catch(e){
+    statusEl.textContent = 'Xato: ' + e.message;
+  }
+}
+
+function openIntercityBookPane(tripId){
+  icSelectedTrip = (window._icTripsCache || []).find(t => t.id === tripId);
+  if(!icSelectedTrip) return;
+
+  document.getElementById('intercityTripSummary').innerHTML = `
+    <div style="font-weight:600; font-size:15px;">${icSelectedTrip.from_region} → ${icSelectedTrip.to_region}</div>
+    <div style="font-size:12.5px; opacity:0.7; margin-top:4px;">📍 ${icSelectedTrip.from_address_text}</div>
+    <div style="font-size:12.5px; opacity:0.7;">🏁 ${icSelectedTrip.to_address_text}</div>
+    <div style="font-size:12.5px; opacity:0.7; margin-top:4px;">🕐 ${new Date(icSelectedTrip.departure_time).toLocaleString('uz-UZ')}</div>
+    <div style="font-size:12.5px; opacity:0.7;">🚗 ${icSelectedTrip.courier_name || 'Haydovchi'} · ${icSelectedTrip.vehicle_plate_number || ''}</div>
+  `;
+  document.getElementById('icSeatsToBook').value = 1;
+  document.getElementById('icPickupNote').value = '';
+  updateIntercityTotal();
+
+  document.getElementById('intercitySearchPane').style.display = 'none';
+  document.getElementById('intercityBookPane').style.display = 'block';
+}
+
+document.addEventListener('input', (e) => {
+  if(e.target && e.target.id === 'icSeatsToBook') updateIntercityTotal();
+});
+function updateIntercityTotal(){
+  if(!icSelectedTrip) return;
+  const seats = Math.max(1, Number(document.getElementById('icSeatsToBook').value) || 1);
+  document.getElementById('icTotalPrice').textContent = (seats * Number(icSelectedTrip.price_per_seat)).toLocaleString() + " so'm";
+}
+
+async function confirmIntercityBooking(){
+  const statusEl = document.getElementById('intercityBookStatus');
+  if(!AUTH_TOKEN){ statusEl.textContent = 'Band qilish uchun avval tizimga kiring'; return; }
+  const seats = Number(document.getElementById('icSeatsToBook').value);
+  const pickupNote = document.getElementById('icPickupNote').value.trim();
+  if(!seats || seats < 1){ statusEl.textContent = 'O\'rindiqlar sonini kiriting'; return; }
+  if(seats > icSelectedTrip.available_seats){ statusEl.textContent = `Faqat ${icSelectedTrip.available_seats} ta bo'sh o'rindiq bor`; return; }
+
+  statusEl.style.color = 'inherit'; statusEl.textContent = 'Band qilinmoqda...';
+  try{
+    await apiFetch(`/client/intercity-trips/${icSelectedTrip.id}/book`, {
+      method:'POST', body: JSON.stringify({ seats, pickup_note: pickupNote }),
+    });
+    statusEl.style.color = 'var(--paprika)';
+    statusEl.textContent = 'O\'rindiq muvaffaqiyatli band qilindi ✓';
+    setTimeout(() => openMyIntercityBookings(), 900);
+  } catch(e){
+    statusEl.style.color = 'var(--red)';
+    statusEl.textContent = 'Xato: ' + e.message;
+  }
+}
+
+async function openMyIntercityBookings(){
+  document.getElementById('intercitySearchPane').style.display = 'none';
+  document.getElementById('intercityBookPane').style.display = 'none';
+  document.getElementById('intercityMyBookingsPane').style.display = 'block';
+  const listEl = document.getElementById('myIntercityBookingsList');
+
+  if(!AUTH_TOKEN){ listEl.innerHTML = '<div style="text-align:center; padding:20px 10px; opacity:0.55; font-size:13px;">Bandlovlarni ko\'rish uchun tizimga kiring</div>'; return; }
+
+  listEl.innerHTML = '<div style="text-align:center; padding:20px 10px; opacity:0.55; font-size:13px;">Yuklanmoqda...</div>';
+  try{
+    const bookings = await apiFetch('/client/intercity-bookings/my');
+    if(bookings.length === 0){
+      listEl.innerHTML = '<div style="text-align:center; padding:20px 10px; opacity:0.55; font-size:13px;">Hali bandlov qilmagansiz</div>';
+      return;
+    }
+    const statusLabel = { booked:'Band qilingan', cancelled:'Bekor qilingan', completed:'Yakunlangan' };
+    listEl.innerHTML = bookings.map(b => `
+      <div style="background:var(--cream); border-radius:14px; padding:14px; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between;">
+          <div style="font-weight:600; font-size:14px;">${b.from_region} → ${b.to_region}</div>
+          <span style="font-size:11.5px; padding:3px 9px; border-radius:20px; background:rgba(24,154,85,0.12); color:var(--paprika); white-space:nowrap;">${statusLabel[b.status]||b.status}</span>
+        </div>
+        <div style="font-size:12.5px; opacity:0.65; margin-top:4px;">${new Date(b.departure_time).toLocaleString('uz-UZ')} · ${b.seats_booked} o'rindiq · <span class="mono">${Number(b.total_price).toLocaleString()} so'm</span></div>
+        <div style="font-size:12.5px; opacity:0.65; margin-top:2px;">🚗 ${b.courier_name || ''} · ${b.courier_phone || ''}</div>
+        ${b.status==='booked' ? `<button onclick="cancelIntercityBooking(${b.id})" style="margin-top:10px; width:100%; background:rgba(176,64,42,0.1); color:var(--red); border:none; padding:9px; border-radius:10px; font-size:12.5px; cursor:pointer;">Bekor qilish</button>` : ''}
+      </div>
+    `).join('');
+  } catch(e){
+    listEl.innerHTML = `<div style="text-align:center; padding:20px 10px; opacity:0.55; font-size:13px;">Xato: ${e.message}</div>`;
+  }
+}
+
+async function cancelIntercityBooking(id){
+  if(!confirm('Bandlovni bekor qilmoqchimisiz?')) return;
+  try{
+    await apiFetch(`/client/intercity-bookings/${id}/cancel`, { method:'POST' });
+    openMyIntercityBookings();
+  } catch(e){
+    alert('Xato: ' + e.message);
+  }
+}
+
+async function loadTariffsFor(type){
+  const listEl = document.getElementById('svcTariffList');
+  try{
+    svcTariffs = await apiFetch(`/client/tariffs?service_type=${type}`);
+  } catch(e){
+    svcTariffs = [{ id:null, name:'Ekonom', base_fare:5000, price_per_km:1700, minimum_fare:9000 }];
+  }
+  if(svcTariffs.length === 0){
+    svcTariffs = [{ id:null, name:'Ekonom', base_fare:5000, price_per_km:1700, minimum_fare:9000 }];
+  }
+  selectedTariffId = svcTariffs[0].id;
+  listEl.innerHTML = svcTariffs.map(t => `
+    <div class="svc-tariff-card ${t.id===selectedTariffId?'selected':''}" onclick="selectTariff(${t.id})">
+      <span>${t.name}</span><span class="mono">${Number(t.minimum_fare||t.base_fare).toLocaleString()}+ so'm</span>
+    </div>
+  `).join('');
+  updateFareEstimate();
+}
+
+function selectTariff(id){
+  selectedTariffId = id;
+  document.querySelectorAll('.svc-tariff-card').forEach((el,i) => el.classList.toggle('selected', svcTariffs[i].id === id));
+  updateFareEstimate();
+}
+
+async function detectServiceLocation(field){
+  if(!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition((pos) => {
+    const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    if(field === 'pickup'){
+      svcPickupCoords = coords;
+      document.getElementById('svcPickupText').value = `Joriy joylashuv (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`;
+    } else {
+      svcDropoffCoords = coords;
+      document.getElementById('svcDropoffText').value = `Joriy joylashuv (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`;
+    }
+    updateFareEstimate();
+  }, (err) => console.warn('[Geo]', err.message));
+}
+
+async function updateFareEstimate(){
+  const priceEl = document.getElementById('svcEstimatedPrice');
+  const demandEl = document.getElementById('svcDemandNote');
+  if(!svcPickupCoords || !svcDropoffCoords){ priceEl.textContent = 'Manzillarni kiriting'; if(demandEl) demandEl.style.display='none'; return; }
+  if(AUTH_TOKEN){
+    try{
+      const result = await apiFetch('/client/estimate-fare', {
+        method:'POST',
+        body: JSON.stringify({
+          service_type: effectiveServiceType(), tariff_id: selectedTariffId,
+          pickup_lat: svcPickupCoords.lat, pickup_lng: svcPickupCoords.lng,
+          dropoff_lat: svcDropoffCoords.lat, dropoff_lng: svcDropoffCoords.lng,
+        }),
+      });
+      priceEl.textContent = Number(result.price).toLocaleString() + " so'm";
+      if(demandEl){
+        if(result.demand_multiplier && result.demand_multiplier > 1){
+          demandEl.style.display = 'block';
+          demandEl.textContent = `📈 Talab yuqori — narx ${result.demand_multiplier}x oshirilgan`;
+        } else {
+          demandEl.style.display = 'none';
+        }
+      }
+      return;
+    } catch(e){ console.warn('[API] Narx hisoblanmadi:', e.message); }
+  }
+  priceEl.textContent = '~15,000 so\'m (taxminiy)';
+}
+
+async function submitServiceRequest(){
+  const pickupText = document.getElementById('svcPickupText').value.trim();
+  const dropoffText = document.getElementById('svcDropoffText').value.trim();
+  const notes = document.getElementById('svcNotes').value.trim();
+  const statusEl = document.getElementById('svcFormStatus');
+
+  if(!pickupText || !dropoffText){ statusEl.textContent = 'Ikkala manzilni ham kiriting'; return; }
+  if(!AUTH_TOKEN){ statusEl.textContent = 'Bu xizmatdan foydalanish uchun avval tizimga kiring'; return; }
+
+  statusEl.textContent = 'Yuborilmoqda...';
+  try{
+    const result = await apiFetch('/client/service-requests', {
+      method:'POST',
+      body: JSON.stringify({
+        service_type: effectiveServiceType(), tariff_id: selectedTariffId,
+        pickup_address: pickupText, pickup_lat: svcPickupCoords?.lat, pickup_lng: svcPickupCoords?.lng,
+        dropoff_address: dropoffText, dropoff_lat: svcDropoffCoords?.lat, dropoff_lng: svcDropoffCoords?.lng,
+        notes: notes || null,
+      }),
+    });
+    activeServiceRequestId = result.requestId;
+    document.getElementById('serviceFormOverlay').classList.remove('open');
+    openServiceTracking(svcPickupCoords, svcDropoffCoords);
+    if(socket) socket.emit('request:subscribe', activeServiceRequestId);
+  } catch(e){
+    statusEl.textContent = 'Xato: ' + e.message;
+  }
+}
+
+let svcMap = null;
+function openServiceTracking(pickup, dropoff){
+  document.getElementById('svcTrackTitle').textContent = SERVICE_TITLES[selectedHomeService] || 'So\'rovingiz';
+  document.getElementById('svcStatusText').textContent = 'Qidirilmoqda...';
+  document.getElementById('svcStatusIcon').textContent = '🔍';
+  document.getElementById('serviceTrackOverlay').classList.add('open');
+  setTimeout(() => {
+    const p = pickup && pickup.lat ? pickup : DEMO_TASHKENT;
+    const d = dropoff && dropoff.lat ? dropoff : { lat: DEMO_TASHKENT.lat+0.01, lng: DEMO_TASHKENT.lng+0.01 };
+    if(svcMap){ svcMap.remove(); svcMap = null; }
+    svcMap = L.map('svcMap', { zoomControl:false, attributionControl:false }).setView([p.lat,p.lng], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19 }).addTo(svcMap);
+    L.marker([p.lat,p.lng], { icon: pinIcon('map-pin-pickup','📍') }).addTo(svcMap);
+    L.marker([d.lat,d.lng], { icon: pinIcon('map-pin-dropoff','🏁') }).addTo(svcMap);
+    svcMap.fitBounds([[p.lat,p.lng],[d.lat,d.lng]], { padding:[30,30] });
+    svcMap.invalidateSize();
+  }, 60);
+}
+function closeServiceTracking(){
+  document.getElementById('serviceTrackOverlay').classList.remove('open');
+}
+
+const SERVICE_STATUS_LABELS = {
+  courier_assigned: { text:'Ijrochi tayinlandi', icon:'✅' },
+  picked_up: { text:'Yo\'lda', icon:'🚕' },
+  on_the_way: { text:'Yo\'lda', icon:'🚕' },
+  delivered: { text:'Yakunlandi', icon:'🎉' },
+  cancelled: { text:'Bekor qilindi', icon:'✕' },
+};
+function applyServiceStatus(status){
+  const info = SERVICE_STATUS_LABELS[status];
+  if(!info) return;
+  document.getElementById('svcStatusText').textContent = info.text;
+  document.getElementById('svcStatusIcon').textContent = info.icon;
+}
+
+init();
+</script>
+</body>
+</html>
